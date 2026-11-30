@@ -4,7 +4,7 @@
 
 OCULTALO es una librería Python 3.11+ que sanitiza textos y estructuras anidadas antes de que lleguen a logs, exportaciones, soporte o modelos analíticos. Se ejecuta dentro del proceso de la aplicación, sin servidor, sin base de datos y sin dependencias de ejecución.
 
-[Instalar y empezar](https://github.com/danielromo2001/ocultalo#quickstart){ .md-button .md-button--primary }
+[Instalar y empezar](https://github.com/danielromo2001/ocultalo#4-quickstart){ .md-button .md-button--primary }
 [Ver el repositorio](https://github.com/danielromo2001/ocultalo){ .md-button }
 
 ## Qué ofrece
@@ -68,4 +68,4 @@ print(anonymizer.anonymize_text("Contacto: ana@example.com"))
 
 ## Límites
 
-Los detectores incluidos son basados en expresiones regulares para correo y tarjeta; no son modelos de lenguaje ni NER. Las máscaras parciales conservan extremos y el hash es irreversible, pero no cifrado. Revise la sección de seguridad del [README](https://github.com/danielromo2001/ocultalo#8-seguridad-y-limites) antes de usarlo con datos de alta sensibilidad.
+Los detectores incluidos son basados en expresiones regulares para correo y tarjeta; no son modelos de lenguaje ni NER. Las máscaras parciales conservan extremos y el hash es irreversible, pero no cifrado. Revise la sección de seguridad del [README](https://github.com/danielromo2001/ocultalo#8-seguridad-y-límites) antes de usarlo con datos de alta sensibilidad.
