@@ -1,1 +1,1 @@
-"""Pruebas de la suite ``pii-anonymizer``."""
+"""Pruebas de la suite de OCULTALO."""

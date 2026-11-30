@@ -1,10 +1,12 @@
-"""Demostración ejecutable de las cuatro funcionalidades de la API pública.
+"""Demostración ejecutable de las cuatro funcionalidades de OCULTALO.
 
 Ejecución desde la raíz del repositorio::
 
     python examples/demo_cli.py
 
-El script solo importa símbolos de ``pii_anonymizer`` / ``pii_anonymizer.api``.
+El script solo importa símbolos de ``pii_anonymizer`` / ``pii_anonymizer.api``;
+la distribución se llama ``ocultalo``, pero el paquete de importación se
+mantiene por compatibilidad.
 """
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
-# Requerimientos funcionales
+# Requerimientos funcionales de OCULTALO
 
 ## 1. Convenciones
 
 - **UC:** caso de uso de la API pública.
 - **RF:** requerimiento funcional verificable.
-- **Prioridad:** Must (obligatorio para 1.0.0), Should (deseable), Won't (fuera de alcance).
+- **Prioridad:** Must (obligatorio para la serie 1.x), Should (deseable), Won't (fuera de alcance).
 - Todas las operaciones se ejecutan **en memoria** y no mutan la entrada.
 
 ## 2. Resumen de casos de uso
@@ -150,7 +150,7 @@
 5. Un correo se detecta con el patrón habitual `local@dominio.tld`.
 6. El reporte es evidencia agregada; no certifica por sí solo el cumplimiento legal.
 
-## 7. Fuera de alcance de 1.0.0
+## 7. Fuera de alcance de la serie 1.x
 
 - Persistencia de reglas entre procesos.
 - Cifrado reversible o KMS.

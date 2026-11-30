@@ -1,7 +1,9 @@
-"""Frontera pública y Composition Root de ``pii_anonymizer``.
+"""Frontera pública y Composition Root de OCULTALO.
 
-Este paquete reexporta únicamente contratos estables. Es el único punto de
-entrada permitido para aplicaciones, pruebas y extensiones de terceros.
+El producto se distribuye como ``ocultalo`` y se importa como
+``pii_anonymizer``. Este paquete reexporta únicamente contratos estables y es
+el único punto de entrada permitido para aplicaciones, pruebas y extensiones
+de terceros.
 """
 
 from __future__ import annotations

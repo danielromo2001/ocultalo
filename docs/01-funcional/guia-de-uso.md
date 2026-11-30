@@ -1,8 +1,16 @@
-# Guía de uso
+# Guía de uso de OCULTALO
 
-Esta guía muestra las cuatro funcionalidades de la API pública con entradas, salidas y manejo de errores. Todos los ejemplos importan únicamente desde `pii_anonymizer.api`.
+Esta guía muestra las cuatro funcionalidades de la API pública con entradas, salidas y manejo de errores. La distribución se llama `ocultalo`; todos los ejemplos importan únicamente desde `pii_anonymizer.api`, que es el nombre estable del paquete de importación.
 
 ## 1. Instalación y primer uso
+
+Cuando la distribución esté publicada en PyPI:
+
+```bash
+pip install ocultalo
+```
+
+Para trabajar desde el repositorio:
 
 ```bash
 pip install -e ".[dev]"

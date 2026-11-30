@@ -1,8 +1,8 @@
-# Evaluación de calidad según ISO/IEC 25010
+# Evaluación de calidad de OCULTALO según ISO/IEC 25010
 
 ## 1. Alcance y método
 
-Este documento evalúa `pii-anonymizer` 1.0.0 frente a las subcaracterísticas de calidad de ISO/IEC 25010 priorizadas por la especificación:
+Este documento evalúa OCULTALO 1.1.0 frente a las subcaracterísticas de calidad de ISO/IEC 25010 priorizadas por la especificación. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer`:
 
 - **Mantenibilidad:** modularidad, reusabilidad, analizabilidad, capacidad de modificación y capacidad de prueba.
 - **Seguridad:** confidencialidad.

@@ -4,22 +4,40 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
-## Unreleased
+## 1.1.0 - 2026-11-30
 
 ### Changed
 
-- La aplicación de demostración `workshop_app/` se movió a su propio
-  repositorio: [pii-anonymizer-workshop-app](https://github.com/danielromo2001/pii-anonymizer-workshop-app).
-  Allí quedó como un CRUD Flask + SQLite independiente que **no** consume esta
-  librería. Este repositorio queda enfocado en el componente reutilizable.
-- El diagrama de clases de la app ahora vive en el repositorio de la app; el
-  repositorio del componente conserva solo su propio diagrama.
+- El producto se renombra a **OCULTALO** y la distribución Python pasa de
+  `pii-anonymizer` a `ocultalo`.
+- El paquete de importación **no cambia**: la API pública sigue disponible en
+  `pii_anonymizer.api` y `pii_anonymizer` para no romper la serie 1.x.
+- El repositorio del componente se renombra a
+  [danielromo2001/ocultalo](https://github.com/danielromo2001/ocultalo).
+  GitHub redirige las URL anteriores.
+- La aplicación de demostración se mantiene separada en
+  [pii-anonymizer-workshop-app](https://github.com/danielromo2001/pii-anonymizer-workshop-app)
+  y **no** consume esta librería.
+- El README se reescribe como puerta de entrada para cualquier aplicación
+  Python: distingue librería de servicio HTTP, explica el flujo de integración,
+  la API pública, los límites y la seguridad.
 
 ### Added
 
-- Diagrama de clases editable del componente en
-  `docs/02-tecnica/diagrama-clases-componente.drawio`.
-- ADR-005 con la evaluación de una posible migración del componente a Rust.
+- Sitio de documentación con MkDocs Material y despliegue automático en GitHub
+  Pages: <https://danielromo2001.github.io/ocultalo/>.
+- Índice de documentación en `docs/index.md` y configuración `mkdocs.yml`.
+- Flujo de trabajo `.github/workflows/docs.yml` para construir y publicar el
+  sitio en cada cambio de `main`.
+- Diagrama de clases UML editable en
+  `docs/02-tecnica/diagrama-clases-componente.drawio`, con Builder, Facade,
+  Composite, Strategy, Chain of Responsibility y puertos/adaptadores.
+- Diagramas Mermaid de clases y secuencia actualizados a OCULTALO 1.1.0.
+
+### Fixed
+
+- La documentación aclara que `pii-anonymizer` ya existe en PyPI como otro
+  proyecto; la instalación correcta de esta librería es `pip install ocultalo`.
 
 ## 1.0.0 - 2026-11-24
 

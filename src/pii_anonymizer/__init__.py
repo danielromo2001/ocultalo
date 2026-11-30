@@ -1,8 +1,10 @@
-"""``pii_anonymizer``: detección, enmascaramiento y auditoría de PII.
+"""OCULTALO: detección, enmascaramiento y auditoría de PII.
 
-La totalidad de la API pública se reexporta desde :mod:`pii_anonymizer.api`.
-La implementación interna vive en ``pii_anonymizer._internal`` y no forma
-parte del contrato de compatibilidad.
+La distribución se llama ``ocultalo``; el paquete de importación se mantiene
+como ``pii_anonymizer`` para preservar la API pública de la serie 1.x. La
+totalidad del contrato se reexporta desde :mod:`pii_anonymizer.api`. La
+implementación interna vive en ``pii_anonymizer._internal`` y no forma parte
+del contrato de compatibilidad.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from pii_anonymizer.api import (
     TextMatch,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "AnonymizerBuilder",

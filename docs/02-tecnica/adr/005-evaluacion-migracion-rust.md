@@ -2,13 +2,14 @@
 
 - **Estado:** Propuesto (recomendación: mantener Python en la serie 1.x).
 - **Fecha:** 2026-11-28.
-- **Decisores:** Equipo PII Anonymizer.
+- **Decisores:** Equipo OCULTALO.
 - **Relacionado:** ADR-001 (Arquitectura Limpia), ADR-002 (Builder), ADR-003 (Composite), ADR-004 (Strategy y Chain).
 
 ## Contexto
 
-`pii-anonymizer` es una librería Python 3.11+ que detecta, enmascara y audita
-PII en estructuras en memoria. No usa base de datos, red ni servicios externos:
+OCULTALO es una librería Python 3.11+ que detecta, enmascara y audita PII en
+estructuras en memoria. Se distribuye como `ocultalo` y se importa como
+`pii_anonymizer`. No usa base de datos, red ni servicios externos:
 toda la operación ocurre en el proceso del cliente. Se usa desde
 `examples/demo_cli.py` y la suite de pruebas. La app de demostración del taller
 (`pii-anonymizer-workshop-app`) es un CRUD Flask + SQLite independiente que

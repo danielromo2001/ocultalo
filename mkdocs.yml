@@ -1,0 +1,83 @@
+site_name: OCULTALO
+site_description: Detección, enmascaramiento y auditoría de PII en memoria para aplicaciones Python.
+site_author: Equipo OCULTALO
+site_url: https://danielromo2001.github.io/ocultalo/
+repo_url: https://github.com/danielromo2001/ocultalo
+repo_name: danielromo2001/ocultalo
+edit_uri: edit/main/docs/
+copyright: © 2026 Equipo OCULTALO
+strict: true
+
+theme:
+  name: material
+  language: es
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Cambiar a modo oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Cambiar a modo claro
+
+nav:
+  - Inicio: index.md
+  - Funcional:
+      - Problema y escenarios: 01-funcional/problema-y-escenarios.md
+      - Requerimientos funcionales: 01-funcional/requerimientos-funcionales.md
+      - Guía de uso: 01-funcional/guia-de-uso.md
+      - Guía de extensión: 01-funcional/guia-de-extension.md
+  - Técnica:
+      - Arquitectura C4: 02-tecnica/arquitectura-c4.md
+      - Diagramas UML: 02-tecnica/diagramas-uml.md
+      - Calidad ISO/IEC 25010: 02-tecnica/calidad-iso25010.md
+      - Matriz SOLID/GRASP: 02-tecnica/matriz-solid-grasp.md
+      - ADR:
+          - ADR-001: 02-tecnica/adr/001-arquitectura-limpia-y-aislamiento-api.md
+          - ADR-002: 02-tecnica/adr/002-patron-creacional-builder.md
+          - ADR-003: 02-tecnica/adr/003-patron-estructural-composite.md
+          - ADR-004: 02-tecnica/adr/004-patrones-comportamiento-strategy-chain.md
+          - ADR-005: 02-tecnica/adr/005-evaluacion-migracion-rust.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_javascript:
+  - https://unpkg.com/mermaid@11/dist/mermaid.min.js
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn

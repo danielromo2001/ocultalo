@@ -1,4 +1,4 @@
-# Matriz SOLID y GRASP
+# Matriz SOLID y GRASP de OCULTALO
 
 Este documento mapea los principios de diseño a las clases reales del componente. La columna **Capa** usa los paquetes de Arquitectura Limpia: `domain`, `application`, `infrastructure` y `api`.
 

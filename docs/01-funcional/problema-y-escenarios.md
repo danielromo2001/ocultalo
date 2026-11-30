@@ -1,4 +1,4 @@
-# Problema y escenarios de reutilización
+# Problema y escenarios de OCULTALO
 
 ## 1. Contexto
 
@@ -22,7 +22,7 @@ No existe un componente único, reutilizable y auditable que:
 - Produzca un reporte de cumplimiento sin exponer valores sensibles.
 - Permita agregar nuevos patrones y estrategias sin modificar el núcleo.
 
-`pii-anonymizer` cubre exactamente ese espacio: una librería en memoria, sin dependencias externas, con Arquitectura Limpia y una API pública mínima.
+OCULTALO cubre exactamente ese espacio: una librería en memoria, sin dependencias externas, con Arquitectura Limpia y una API pública mínima. Se distribuye como `ocultalo` y se importa como `pii_anonymizer`.
 
 ## 3. Objetivos
 
@@ -45,7 +45,7 @@ No existe un componente único, reutilizable y auditable que:
 - Auditoría con conteos por categoría y reglas aplicadas.
 - Registro dinámico y reemplazo de reglas por `rule_id`.
 
-### Excluido de la versión 1.0.0
+### Excluido de la serie 1.x
 
 - Persistencia en bases de datos o archivos.
 - Cifrado reversible o gestión de claves.

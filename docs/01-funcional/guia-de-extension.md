@@ -1,6 +1,6 @@
-# Guía de extensión
+# Guía de extensión de OCULTALO
 
-Esta guía explica cómo agregar comportamientos propios **sin modificar la librería** y **sin importar `pii_anonymizer._internal`**. Es el mecanismo que materializa el principio Abierto/Cerrado (OCP).
+Esta guía explica cómo agregar comportamientos propios a OCULTALO **sin modificar la librería** y **sin importar `pii_anonymizer._internal`**. Es el mecanismo que materializa el principio Abierto/Cerrado (OCP). La distribución se llama `ocultalo`; el paquete de importación sigue siendo `pii_anonymizer`.
 
 ## 1. Puntos de extensión
 

@@ -44,7 +44,7 @@ La estrategia aplicada proviene de la regla que aportó el detector. La categor�
 | Un único regex con alternancia | Una sola pasada, rápido | Difícil de mantener; categorías y estrategias por grupo; sin extensión externa | Rechazada |
 | Aplicar cada regla secuencialmente con `str.replace` | Simple | Desplaza índices; vuelve a procesar texto ya enmascarado; no controla solapamientos | Rechazada |
 | Pipeline funcional de detectores | Composable | No modela responsabilidades ni orden de forma explícita; metadatos dispersos | Rechazada |
-| Motor DLP externo | Cobertura amplia | Dependencia, latencia, red, costo, difícil de auditar | Rechazada para 1.0.0 |
+| Motor DLP externo | Cobertura amplia | Dependencia, latencia, red, costo, difícil de auditar | Rechazada para la serie 1.x |
 | Strategy + Chain con resolución derecha-izquierda | Extensible, determinista, auditable | Más clases y una política de solapamiento que documentar | **Aceptada** |
 
 ## Beneficios

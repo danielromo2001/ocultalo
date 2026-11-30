@@ -1,43 +1,71 @@
-# pii-anonymizer
+# OCULTALO
 
-Componente de software reutilizable para **detectar, enmascarar y auditar Información Personal Identificable (PII)** en memoria, tanto en texto plano como en estructuras anidadas (`dict`, `list`).
+**Detección, enmascaramiento y auditoría de Información Personal Identificable (PII) en memoria, para aplicaciones Python.**
 
-La versión actual es **1.0.0** y está construida con Python 3.11+ y Arquitectura Limpia, sin dependencias de infraestructura externas.
+OCULTALO es una **librería Python 3.11+** que sanitiza textos y estructuras anidadas (`dict`/`list`) antes de que lleguen a logs, exportaciones, soporte o modelos analíticos. No es un servicio HTTP ni una base de datos: se importa dentro del proceso de la aplicación y no realiza llamadas de red.
+
+- **Distribución:** `ocultalo`
+- **Importación:** `pii_anonymizer` (se mantiene por compatibilidad con la serie 1.x)
+- **Versión actual:** `1.1.0`
+- **Dependencias de ejecución:** ninguna; solo biblioteca estándar
+- **Documentación navegable:** <https://danielromo2001.github.io/ocultalo/>
+
+> **Importante:** el proyecto `pii-anonymizer` de PyPI es otro producto. Para instalar OCULTALO use `pip install ocultalo`. El nombre de importación sigue siendo `pii_anonymizer` para no romper el código existente.
 
 ---
 
-## 1. Propósito
+## 1. ¿Qué resuelve?
 
-`pii-anonymizer` resuelve un problema frecuente en aplicaciones que registran trazas, exportan datos o alimentan modelos analíticos: evitar que correos, tarjetas, contraseñas, tokens o documentos de identidad lleguen a destinos no autorizados.
+Las aplicaciones suelen registrar o exportar datos personales sin un control uniforme: correos en una línea de log, tarjetas en una respuesta de soporte, contraseñas en una traza de error o documentos de identidad en un archivo de analítica. OCULTALO concentra esa responsabilidad en un componente pequeño, testeable y extensible.
 
-El componente ofrece cuatro capacidades estables:
+Ofrece cuatro operaciones estables:
 
-| Operación | Entrada | Salida |
-| --- | --- | --- |
-| `anonymize_map` | Diccionario anidado | Copia sanitizada sin mutar la entrada |
-| `anonymize_text` | Texto plano / línea de log | Texto con PII enmascarada |
-| `register_rule` | `AnonymizationRule` | Regla registrada o reemplazada |
-| `audit_compliance` | Diccionario anidado | `ComplianceReport` con conteos, sin valores PII |
+| Operación | Entrada | Salida | Uso típico |
+| --- | --- | --- | --- |
+| `anonymize_map(data)` | Diccionario anidado | Copia sanitizada sin mutar la entrada | Exportaciones, respuestas, eventos |
+| `anonymize_text(raw_text)` | Texto plano | Texto con PII enmascarada | Logs, trazas, mensajes |
+| `register_rule(rule)` | `AnonymizationRule` | Regla registrada o reemplazada | Políticas propias del dominio |
+| `audit_compliance(data)` | Diccionario anidado | `ComplianceReport` con conteos | Auditoría y evidencias |
 
-## 2. Características principales
+## 2. ¿Librería o API HTTP?
 
-- **Arquitectura Limpia:** capas `domain`, `application`, `infrastructure` y una frontera pública `api`.
-- **API mínima y estable:** todo el contrato se reexporta desde `pii_anonymizer.api`.
-- **Extensible sin modificar el núcleo:** el cliente implementa `MaskingStrategy`, `SensitivePatternDetector` o `SaltProvider`.
-- **Sin mutación:** los recorridos producen diccionarios y listas nuevos.
-- **Auditoría segura:** el reporte contiene únicamente conteos y metadatos, nunca valores sensibles.
-- **Cero dependencias de ejecución:** solo biblioteca estándar (`abc`, `dataclasses`, `hashlib`, `re`, `secrets`, `typing`, `copy`).
-- **Cobertura de pruebas:** superior al 85 % exigido; la suite actual alcanza el 97,70 %.
+OCULTALO se consume como **librería**. La palabra “API” se usa en el sentido de **API de programación**: el conjunto de clases y métodos públicos que la aplicación importa. No hay servidor, endpoints, autenticación, base de datos ni cola.
 
-## 3. Requisitos
+| Pregunta | Respuesta |
+| --- | --- |
+| ¿Se ejecuta como servicio? | No. Se ejecuta dentro del proceso Python del cliente. |
+| ¿Expone endpoints HTTP? | No. |
+| ¿Cómo se consume? | `from pii_anonymizer.api import AnonymizerBuilder`. |
+| ¿Dónde viven las reglas? | En memoria, dentro de la instancia construida. |
+| ¿Depende de red o base de datos? | No. |
+| ¿Se puede usar en Flask, FastAPI, Django, CLI, jobs o Lambda? | Sí, dentro del proceso de cada aplicación. |
+| ¿Requiere cerrar recursos? | No. No hay conexiones ni archivos abiertos. |
 
-- Python **3.11** o superior.
-- `pip` actualizado.
-- Para desarrollo: `pytest` y `pytest-cov` (incluidos en el extra `dev`).
+El flujo real es:
 
-## 4. Instalación
+1. Instalar la distribución `ocultalo`.
+2. Importar la API pública desde `pii_anonymizer.api`.
+3. Construir una instancia con `AnonymizerBuilder` en el *composition root* de la aplicación.
+4. Inyectar el objeto `PiiAnonymizer` en los servicios que lo necesiten.
+5. Llamar a `anonymize_map`, `anonymize_text`, `register_rule` o `audit_compliance`.
+6. Extender con reglas, estrategias o detectores propios si el dominio lo requiere.
+
+## 3. Instalación
+
+### Desde PyPI
 
 ```bash
+pip install ocultalo
+```
+
+> La distribución está preparada para publicarse como `ocultalo`. Mientras no esté disponible en PyPI, use la instalación desde el repositorio.
+
+### Desde el repositorio
+
+```bash
+git clone https://github.com/danielromo2001/ocultalo.git
+cd ocultalo
+
 python -m venv .venv
 
 # Windows (PowerShell)
@@ -46,16 +74,34 @@ python -m venv .venv
 # Linux / macOS
 source .venv/bin/activate
 
-pip install -e ".[dev]"
-```
-
-Si solo se requiere la librería en tiempo de ejecución:
-
-```bash
 pip install -e .
 ```
 
-## 5. Quickstart
+Para desarrollo y pruebas:
+
+```bash
+pip install -e ".[dev]"
+python -m pytest
+```
+
+Para construir el sitio de documentación:
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
+
+### Nombre de distribución vs. nombre de importación
+
+| Concepto | Valor | Motivo |
+| --- | --- | --- |
+| Distribución (PyPI/pip) | `ocultalo` | Marca del producto y nombre libre en PyPI. |
+| Paquete de importación | `pii_anonymizer` | Estabilidad de la API pública de la serie 1.x. |
+| Módulo de entrada | `pii_anonymizer.api` | Única frontera permitida para consumidores y extensiones. |
+
+El código existente que use `from pii_anonymizer.api import ...` sigue funcionando sin cambios. Solo cambia el comando de instalación.
+
+## 4. Quickstart
 
 ```python
 from pii_anonymizer.api import AnonymizerBuilder
@@ -71,15 +117,15 @@ payload = {
     "notes": "Escribir a soporte@example.com",
 }
 
-# 1) Estructuras anidadas (sin mutar el original)
+# 1) Estructura anidada: retorna una copia, no muta payload
 sanitized = anonymizer.anonymize_map(payload)
 print(sanitized)
 
-# 2) Texto plano
+# 2) Texto plano: ideal para líneas de log
 log_line = "INFO pago de ana.lopez@example.com con 4111 1111 1111 1111"
 print(anonymizer.anonymize_text(log_line))
 
-# 3) Auditoría sin datos sensibles
+# 3) Auditoría: conteos y metadatos, sin valores PII
 report = anonymizer.audit_compliance(payload)
 print(report.total_fields_scanned)
 print(report.detected_categories)
@@ -94,7 +140,101 @@ INFO pago de an*****ez@example.com con ***************1111
 {'EMAIL': 2, 'password': 1, 'CREDIT_CARD': 1}
 ```
 
-> El *hash* de contraseñas utiliza un *salt* aleatorio distinto en cada ejecución. Para pruebas deterministas se inyecta un `SaltProvider` fijo con `with_salt_provider(...)`.
+El *hash* de contraseñas usa un *salt* aleatorio distinto en cada valor enmascarado. Para pruebas deterministas, inyecte un `SaltProvider` fijo con `with_salt_provider(...)`.
+
+## 5. Integración en cualquier aplicación Python
+
+### 5.1 Construir una vez y reutilizar
+
+`build()` crea un repositorio de reglas y un recorredor nuevos. Si construye una instancia por petición, las reglas registradas se pierden. Construya la instancia una vez, en el arranque o en el *composition root*, y reutilícela.
+
+```python
+# infrastructure.py
+from pii_anonymizer.api import AnonymizerBuilder, PiiAnonymizer
+
+
+def create_anonymizer() -> PiiAnonymizer:
+    return AnonymizerBuilder().with_default_rules().build()
+```
+
+```python
+# service.py
+from typing import Any
+
+from pii_anonymizer.api import PiiAnonymizer
+
+
+class CustomerExportService:
+    def __init__(self, anonymizer: PiiAnonymizer) -> None:
+        self._anonymizer = anonymizer
+
+    def export(self, customer: dict[str, Any]) -> dict[str, Any]:
+        return self._anonymizer.anonymize_map(customer)
+
+    def log(self, message: str) -> str:
+        return self._anonymizer.anonymize_text(message)
+```
+
+```python
+# app.py
+from infrastructure import create_anonymizer
+from service import CustomerExportService
+
+anonymizer = create_anonymizer()
+service = CustomerExportService(anonymizer)
+
+print(service.export({"email": "ana@example.com", "name": "Ana"}))
+```
+
+### 5.2 Dónde colocarla en una app web
+
+- **Flask:** construya en `create_app()` y guarde la instancia en `app.extensions["ocultalo"]` o en un módulo de composición.
+- **FastAPI:** construya en el *startup* o en una dependencia de aplicación y guárdela en `app.state`.
+- **Django:** construya en `AppConfig.ready()` o en un servicio de composición; no la construya en cada vista.
+- **CLI o job:** construya al inicio del proceso y procese lotes; no hay estado global obligatorio.
+- **Lambda/serverless:** construya fuera del *handler* para reutilizarla entre invocaciones del mismo entorno.
+
+### 5.3 Concurrencia
+
+La instancia está pensada para **lecturas concurrentes**: `anonymize_map`, `anonymize_text` y `audit_compliance` no comparten estado mutable por llamada. `register_rule` modifica el repositorio en memoria; registre las reglas antes de exponer la instancia o sincronice los cambios en caliente con un mecanismo externo.
+
+### 5.4 Formatos soportados
+
+- `dict` y `list` anidados se recorren y se copian.
+- Los valores escalares `str`, `int` y `float` pueden enmascararse cuando su campo coincide con una regla.
+- `None` y `bool` se preservan.
+- Otros objetos (por ejemplo, `tuple`, `set` o instancias de clases) se tratan como escalares y se devuelven sin transformar; conviértalos a `dict`/`list` si necesitan inspección.
+
+## 6. API pública
+
+La superficie pública se declara con `__all__` en `pii_anonymizer/api/__init__.py` y se reexporta desde `pii_anonymizer/__init__.py`.
+
+| Símbolo | Tipo | Propósito |
+| --- | --- | --- |
+| `AnonymizerBuilder` | Builder / Composition Root | Ensambla la fachada, las reglas y los adaptadores. |
+| `PiiAnonymizer` | Puerto primario | Contrato con las cuatro operaciones. |
+| `AnonymizationRule` | Objeto de valor | Regla por campo y/o detector. |
+| `MaskingStrategy` | Puerto Strategy | Transforma un valor sensible. |
+| `SensitivePatternDetector` | Puerto Strategy/Chain | Detecta PII dentro de un texto. |
+| `SaltProvider` | Puerto | Provee el *salt* del hash. |
+| `TextMatch` | Objeto de valor | Coincidencia detectada en un texto. |
+| `ComplianceReport` | Objeto de valor | Reporte agregado de auditoría. |
+| `AnonymizerError` | Excepción base | Captura errores controlados del componente. |
+| `InvalidRuleError` | Excepción | Regla inválida. |
+
+### Reglas por defecto
+
+`with_default_rules()` registra cinco reglas:
+
+| `rule_id` | Campos reconocidos (sin distinguir mayúsculas) | Estrategia | Detector |
+| --- | --- | --- | --- |
+| `email` | `email`, `e_mail`, `correo`, `correo_electronico` | Parcial con dominio visible | `EmailDetector` |
+| `credit_card` | `credit_card`, `card_number`, `numero_tarjeta` | Parcial con últimos 4 | `CreditCardDetector` |
+| `password` | `password`, `passwd`, `contrasena`, `contraseña` | Hash salado | — |
+| `token` | `token`, `access_token`, `refresh_token`, `api_key` | Hash salado | — |
+| `document_id` | `document_id`, `documento`, `cedula`, `cédula`, `dni`, `nit` | Hash salado | — |
+
+La comparación de nombres de campo es *case-insensitive*, pero no normaliza acentos ni alias arbitrarios. Registre las variantes que su dominio necesite.
 
 ### Registrar una regla propia
 
@@ -114,69 +254,80 @@ anonymizer.register_rule(
 print(anonymizer.anonymize_map({"employee_code": "EMP-2026"}))
 ```
 
-## 6. API pública
+### Extender con una estrategia y un detector
 
-La superficie pública se exporta en `pii_anonymizer/__init__.py` y `pii_anonymizer/api/__init__.py` mediante `__all__`:
+```python
+from pii_anonymizer.api import (
+    AnonymizationRule,
+    AnonymizerBuilder,
+    MaskingStrategy,
+    SensitivePatternDetector,
+    TextMatch,
+)
 
-- `PiiAnonymizer` — puerto primario con las cuatro operaciones.
-- `AnonymizerBuilder` — Builder fluido y Composition Root.
-- `MaskingStrategy` — punto de extensión para transformar valores.
-- `SensitivePatternDetector` — punto de extensión para detectar patrones.
-- `SaltProvider` — abstracción del *salt* criptográfico.
-- `AnonymizationRule` — regla inmutable por campo y/o detector.
-- `TextMatch` — coincidencia detectada en texto.
-- `ComplianceReport` — reporte agregado de auditoría.
-- `AnonymizerError` — excepción base.
-- `InvalidRuleError` — error de regla inválida.
 
-### Reglas por defecto
+class RedactStrategy(MaskingStrategy):
+    def mask(self, raw_value: str) -> str:
+        return "[REDACTED]"
 
-`with_default_rules()` registra cinco reglas:
 
-| `rule_id` | Campos reconocidos (sin distinguir mayúsculas) | Estrategia | Detector |
-| --- | --- | --- | --- |
-| `email` | `email`, `e_mail`, `correo`, `correo_electronico` | Parcial con dominio visible | `EmailDetector` |
-| `credit_card` | `credit_card`, `card_number`, `numero_tarjeta` | Parcial con últimos 4 | `CreditCardDetector` |
-| `password` | `password`, `passwd`, `contrasena`, `contraseña` | Hash salado | — |
-| `token` | `token`, `access_token`, `refresh_token`, `api_key` | Hash salado | — |
-| `document_id` | `document_id`, `documento`, `cedula`, `cédula`, `dni`, `nit` | Hash salado | — |
+class PhoneDetector(SensitivePatternDetector):
+    @property
+    def category(self) -> str:
+        return "PHONE"
 
-## 7. Arquitectura Limpia
+    def detect(self, text: str) -> list[TextMatch]:
+        # Implementación de ejemplo: use una regex o un servicio de detección.
+        return []
+
+
+anonymizer = AnonymizerBuilder().with_default_rules().build()
+anonymizer.register_rule(
+    AnonymizationRule(
+        rule_id="phone",
+        strategy=RedactStrategy(),
+        field_names=("phone", "telefono", "teléfono"),
+        detector=PhoneDetector(),
+    )
+)
+```
+
+Los puertos `MaskingStrategy`, `SensitivePatternDetector` y `SaltProvider` son el mecanismo de extensión. No es necesario importar `pii_anonymizer._internal`.
+
+## 7. Arquitectura y patrones
+
+OCULTALO aplica Arquitectura Limpia con cuatro capas y una frontera pública:
 
 ```text
-pii-anonymizer/
+ocultalo/
 ├── pyproject.toml
+├── mkdocs.yml
 ├── README.md
 ├── CHANGELOG.md
 ├── src/
-│   └── pii_anonymizer/
+│   └── pii_anonymizer/                  # Import estable
 │       ├── __init__.py
-│       ├── api/                               # Frontera pública + Composition Root
+│       ├── api/                         # Frontera pública + Composition Root
 │       │   ├── __init__.py
 │       │   └── builder.py
-│       └── _internal/                         # Implementación privada
-│           ├── domain/                        # Núcleo puro
-│           │   ├── exceptions.py
-│           │   ├── models.py
-│           │   └── ports.py
-│           ├── application/                   # Casos de uso y servicios
-│           │   ├── ports.py
-│           │   ├── facade.py
-│           │   ├── services/detector_chain.py
-│           │   └── use_cases/
-│           │       ├── anonymize_map.py
-│           │       ├── anonymize_text.py
-│           │       ├── register_rule.py
-│           │       └── audit_compliance.py
-│           └── infrastructure/                # Adaptadores concretos
-│               ├── persistence/in_memory_rule_repo.py
-│               ├── traversal/composite.py
-│               ├── strategies/{partial,hashing,salt}.py
-│               └── detectors/{email,credit_card}.py
+│       └── _internal/                   # Implementación privada
+│           ├── domain/                  # Modelos, excepciones y puertos
+│           ├── application/             # Casos de uso, fachada y DetectorChain
+│           └── infrastructure/          # Repositorio, Composite, estrategias y detectores
 ├── tests/
 ├── examples/demo_cli.py
 └── docs/
 ```
+
+| Patrón | Implementación | Responsabilidad |
+| --- | --- | --- |
+| **Builder** | `AnonymizerBuilder` | Construcción fluida y *composition root*. |
+| **Facade** | `DefaultPiiAnonymizer` | Punto único que delega en los casos de uso. |
+| **Composite** | `DataNode`, `DictNode`, `ListNode`, `ScalarNode` | Recorrido uniforme de estructuras anidadas. |
+| **Strategy** | `MaskingStrategy`, `PartialMaskStrategy`, `HashMaskStrategy` | Intercambio de algoritmos de enmascaramiento. |
+| **Chain of Responsibility** | `DetectorChain`, `_DetectorHandler` | Encadenamiento de detectores y resolución de solapamientos. |
+| **Ports & Adapters** | `PiiAnonymizer`, `RuleRepository`, `StructureTraverser`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` | Inversión de dependencias y sustitución de infraestructura. |
+| **Value Objects** | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AppliedMask` | Datos inmutables y validados. |
 
 Regla de dependencias:
 
@@ -186,66 +337,68 @@ domain ← application ← infrastructure
    └────────── api ────────────┘
 ```
 
-- `domain` no importa ninguna otra capa ni librerías externas.
+- `domain` no importa otras capas ni librerías externas.
 - `application` solo depende de `domain`.
 - `infrastructure` depende de `domain` y `application`.
-- `api` conoce todas las capas y actúa como único *Composition Root*.
+- `api` conoce todas las capas y es el único *Composition Root*.
 
-## 8. Pruebas y cobertura
+El diagrama de clases UML y los diagramas de secuencia están en [Diagramas UML](docs/02-tecnica/diagramas-uml.md); el archivo editable es [diagrama-clases-componente.drawio](docs/02-tecnica/diagrama-clases-componente.drawio).
+
+## 8. Seguridad y límites
+
+OCULTALO reduce la exposición de PII en el procesamiento, pero no sustituye una política de privacidad, un sistema de gestión de secretos ni controles perimetrales.
+
+- **Detección por patrones:** los detectores incluidos usan expresiones regulares para correo y tarjeta. No son modelos de lenguaje ni NER; pueden producir falsos positivos y falsos negativos. Para dominios regulados, valide y amplíe los detectores.
+- **Máscaras parciales:** conservan extremos para mantener legibilidad operativa. No use una máscara parcial como único control para datos de altísima sensibilidad.
+- **Hash irreversible, no cifrado:** `HashMaskStrategy` aplica SHA-256 con *salt*. Un espacio de valores pequeño puede atacarse por fuerza bruta si el *salt* se filtra. Proteja el `SaltProvider`.
+- **Salt aleatorio por valor:** el proveedor por defecto genera un *salt* nuevo en cada llamada, por lo que el mismo valor produce hashes distintos. Si necesita correlación determinista, inyecte un proveedor fijo y asuma el trade-off de seguridad.
+- **Auditoría sin PII:** `ComplianceReport` contiene conteos, categorías e identificadores de reglas; no incluye valores originales ni la copia sanitizada. Aun así, no registre el payload original junto al reporte.
+- **Tipos:** al enmascarar un campo numérico con una regla, el resultado es un `str` (por ejemplo, el hash de un documento de identidad). Si su consumidor espera un número, adapte el contrato.
+- **Memoria:** la estructura completa se copia en memoria. Para payloads muy grandes, fragmente la entrada y monitoree el consumo.
+- **Sin persistencia:** las reglas viven en la instancia y desaparecen al terminar el proceso. Si necesita reglas compartidas, constrúyalas desde configuración en el arranque.
+- **Sin red:** la librería no envía datos a ningún destino; la decisión de qué hacer con la salida es del consumidor.
+
+## 9. Pruebas y calidad
 
 ```bash
+python -m pytest
 python -m pytest --cov=pii_anonymizer --cov-report=term-missing
+python examples/demo_cli.py
 ```
 
 La suite cubre:
 
 - Diccionarios simples, anidados a tres o más niveles y listas de diccionarios.
-- No mutación de la entrada y manejo de `None` y primitivos.
+- No mutación de la entrada y manejo de `None`, booleanos y primitivos.
 - Múltiples correos y tarjetas en una misma línea de log.
 - Conteos del reporte y ausencia estricta de PII en el mismo.
 - Registro dinámico, reemplazo y validación de reglas.
 - Extensibilidad con estrategias y detectores definidos solo con la API pública.
 
-Configuración relevante de `pyproject.toml`: cobertura mínima `fail_under = 85`.
+Estado actual: **49 pruebas aprobadas** y **97,70 % de cobertura** (medición de 1.0.0; 1.1.0 no modifica el código de la librería). La configuración exige un mínimo de 85 % (`fail_under = 85`).
 
-## 9. Demostración ejecutable
+## 10. Documentación
 
-```bash
-python examples/demo_cli.py
-```
+### Sitio navegable
 
-El script usa exclusivamente la API pública y muestra las cuatro funcionalidades, además de una extensión `PhoneNumberDetector` + `RedactionTagStrategy`.
+<https://danielromo2001.github.io/ocultalo/>
 
-## 10. Aplicación de ejemplo: taller mecánico
+### Índice del repositorio
 
-La app web de demostración vive en un repositorio independiente:
-
-**[danielromo2001/pii-anonymizer-workshop-app](https://github.com/danielromo2001/pii-anonymizer-workshop-app)**
-
-Es un CRUD de clientes, vehículos y órdenes con Flask + SQLite. **No consume
-esta librería**: se mantiene como un ejemplo de dominio separado, con sus
-propias instrucciones, pruebas y diagrama de clases. La integración con la API
-pública se muestra en `examples/demo_cli.py`.
-
-Este repositorio queda enfocado en el componente reutilizable y no contiene la
-app de prueba.
-
-## 11. Documentación
-
-### Funcional
+**Funcional**
 
 - [Problema y escenarios](docs/01-funcional/problema-y-escenarios.md)
 - [Requerimientos funcionales](docs/01-funcional/requerimientos-funcionales.md)
 - [Guía de uso](docs/01-funcional/guia-de-uso.md)
 - [Guía de extensión](docs/01-funcional/guia-de-extension.md)
 
-### Técnica
+**Técnica**
 
-- [Calidad ISO/IEC 25010](docs/02-tecnica/calidad-iso25010.md)
 - [Arquitectura C4](docs/02-tecnica/arquitectura-c4.md)
 - [Diagramas UML](docs/02-tecnica/diagramas-uml.md)
   - [Diagrama de clases del componente (Draw.io)](docs/02-tecnica/diagrama-clases-componente.drawio)
   - [Diagrama de clases de la app de taller (repo externo)](https://github.com/danielromo2001/pii-anonymizer-workshop-app/blob/main/docs/diagrama-clases-app-taller.drawio)
+- [Calidad ISO/IEC 25010](docs/02-tecnica/calidad-iso25010.md)
 - [Matriz SOLID/GRASP](docs/02-tecnica/matriz-solid-grasp.md)
 - ADR-001: [Arquitectura Limpia y aislamiento de la API](docs/02-tecnica/adr/001-arquitectura-limpia-y-aislamiento-api.md)
 - ADR-002: [Patrón creacional Builder](docs/02-tecnica/adr/002-patron-creacional-builder.md)
@@ -253,9 +406,37 @@ app de prueba.
 - ADR-004: [Patrones de comportamiento Strategy y Chain](docs/02-tecnica/adr/004-patrones-comportamiento-strategy-chain.md)
 - ADR-005: [Evaluación de migración a Rust](docs/02-tecnica/adr/005-evaluacion-migracion-rust.md)
 
-## 12. Notas de seguridad
+### Generar el sitio localmente
 
-- Las estrategias parciales conservan extremos para mantener legibilidad operativa; no deben usarse como único control en datos de altísima sensibilidad.
-- El *hash* es irreversible, pero un espacio de valores pequeño podría ser atacado por fuerza bruta si el *salt* se filtra. Proteja el `SaltProvider` en producción.
-- `ComplianceReport` está diseñado para no contener valores PII; aun así, evite registrar el payload original junto al reporte.
-- La comparación de nombres de campo es *case-insensitive*, pero no normaliza acentos ni alias arbitrarios: registre las variantes necesarias.
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
+
+El sitio se publica automáticamente en GitHub Pages mediante `.github/workflows/docs.yml` al hacer *push* a `main`.
+
+## 11. Compatibilidad y migración
+
+| Versión | Distribución | Importación | Notas |
+| --- | --- | --- | --- |
+| 1.0.0 | `pii-anonymizer` | `pii_anonymizer` | Versión inicial. |
+| 1.1.0 | `ocultalo` | `pii_anonymizer` | Renombrado de marca y distribución; API de importación estable. |
+
+Para migrar desde 1.0.0:
+
+1. Reemplace `pip install pii-anonymizer` por `pip install ocultalo`.
+2. Mantenga los imports `from pii_anonymizer.api import ...`.
+3. Actualice las URL del repositorio a <https://github.com/danielromo2001/ocultalo>. GitHub redirige las anteriores.
+4. Revise el README y el CHANGELOG por cambios de documentación; no hay cambios incompatibles en la API pública.
+
+## 12. Aplicación de ejemplo: taller mecánico
+
+La app web de demostración vive en un repositorio independiente:
+
+**[danielromo2001/pii-anonymizer-workshop-app](https://github.com/danielromo2001/pii-anonymizer-workshop-app)**
+
+Es un CRUD de clientes, vehículos y órdenes con Flask + SQLite. **No consume esta librería**: se mantiene como un ejemplo de dominio separado, con sus propias instrucciones, pruebas y diagrama de clases. La integración con la API pública se muestra en `examples/demo_cli.py`.
+
+## 13. Licencia
+
+Este repositorio no incluye todavía un archivo `LICENSE`. Antes de redistribuir o publicar la distribución en PyPI, defina y agregue la licencia que corresponda.

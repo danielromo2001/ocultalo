@@ -12,6 +12,10 @@ dist/
 # Diagram previews
 docs/02-tecnica/_preview_*.html
 
+# Documentation site
+site/
+
+
 # Test and coverage artifacts
 .pytest_cache/
 .coverage

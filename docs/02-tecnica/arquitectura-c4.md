@@ -1,6 +1,6 @@
-# Arquitectura C4
+# Arquitectura C4 de OCULTALO
 
-Este documento describe el componente en tres niveles C4: contexto (C1), contenedores (C2) y componentes (C3). Los diagramas reflejan los paquetes y clases reales de la versión 1.0.0.
+Este documento describe OCULTALO en tres niveles C4: contexto (C1), contenedores (C2) y componentes (C3). Los diagramas reflejan los paquetes y clases reales de la versión 1.1.0. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer`.
 
 ## 1. Nivel C1 — Contexto
 
@@ -9,7 +9,7 @@ flowchart LR
     Platform["Equipo de plataforma<br/>configura reglas y salt"]
     Consumer["Aplicación consumidora<br/>servicio, job o portal"]
     Auditor["Equipo de seguridad / auditoría<br/>extiende y verifica"]
-    Library["pii-anonymizer<br/>librería Python 3.11+<br/>en memoria"]
+    Library["OCULTALO<br/>librería Python 3.11+<br/>en memoria"]
     Stdlib["Biblioteca estándar de Python<br/>abc, dataclasses, hashlib, re, secrets"]
     Sinks["Destinos<br/>logs, BI, soporte"]
 
@@ -33,7 +33,7 @@ flowchart TB
         Service["Servicio / script Python"]
     end
 
-    subgraph Package["pii-anonymizer (paquete instalado)"]
+    subgraph Package["OCULTALO (paquete instalado como ocultalo)"]
         API["api<br/>Frontera pública + Composition Root<br/>AnonymizerBuilder, __all__"]
         APP["application<br/>Casos de uso, fachada, DetectorChain<br/>puertos primario y secundarios"]
         DOM["domain<br/>AnonymizationRule, TextMatch,<br/>ComplianceReport, excepciones, puertos"]
@@ -134,7 +134,7 @@ flowchart TB
 | Componente | Clases / interfaces principales |
 | --- | --- |
 | Frontera | `AnonymizerBuilder`, exports de `api/__init__.py` |
-| Aplicación | `DefaultPiiAnonymizer`, los cuatro casos de uso, `DetectorChain`, `AppliedMask` |
+| Aplicación | `DefaultPiiAnonymizer`, los cuatro casos de uso, `DetectorChain`, `_DetectorHandler`, `_Candidate`, `AppliedMask` |
 | Dominio | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AnonymizerError`, `InvalidRuleError`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` |
 | Persistencia | `InMemoryRuleRepository` |
 | Recorrido | `CompositeStructureTraverser`, `TraversalContext`, `DataNode`, `DictNode`, `ListNode`, `ScalarNode` |

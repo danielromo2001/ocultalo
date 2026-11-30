@@ -3,7 +3,7 @@
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-24
 - **Decisores:** Equipo de arquitectura y plataforma
-- **Ámbito:** Estructura general del paquete `pii-anonymizer` 1.0.0
+- **Ámbito:** Estructura general de la distribución `ocultalo` y del paquete de importación `pii_anonymizer` en la serie 1.x
 
 ## Contexto
 
@@ -42,7 +42,7 @@ Reglas complementarias:
 | Paquete plano que exporta todo | Comodidad para el cliente | Expone implementación, rompe encapsulamiento, cambios internos se vuelven públicos | Rechazada |
 | Framework de inyección de dependencias | Configuración declarativa, *scopes* | Dependencia externa, curva de aprendizaje, magia difícil de depurar | Rechazada |
 | Arquitectura hexagonal sin `api` explícita | Puertos/adaptadores claros | El cliente debe ensamblar adaptadores y conoce detalles | Rechazada |
-| Plugins vía *entry points* | Descubrimiento dinámico | Complejidad prematura para 1.0.0; difícil de auditar | Pospuesta |
+| Plugins vía *entry points* | Descubrimiento dinámico | Complejidad prematura para la serie 1.x; difícil de auditar | Pospuesta |
 
 ## Beneficios
 

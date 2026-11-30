@@ -74,7 +74,7 @@ Reglas de comportamiento:
 | --- | --- | --- |
 | Asignación de un nodo por valor | Mayor uso de memoria y CPU que una función recursiva | El recorrido es lineal; para payloads masivos, fragmentar la entrada. |
 | Recursión del intérprete | `RecursionError` en estructuras extremadamente profundas | Documentar el límite práctico de Python; aplanar antes si es necesario. |
-| `tuple` y `set` se tratan como escalares | No se recorren sus elementos | Fuera de alcance 1.0.0; documentado como limitación. |
+| `tuple` y `set` se tratan como escalares | No se recorren sus elementos | Fuera de alcance de la serie 1.x; documentado como limitación. |
 | Regla de campo no aplica a contenedores | Un `password: {...}` no se redacta completo | Validar el contrato de datos; agregar una futura política para contenedores. |
 | `TraversalContext` conoce `DetectorChain` | Acoplamiento interno entre recorrido y aplicación | Se acepta: infraestructura puede depender de aplicación; el contexto encapsula la llamada. |
 | Conversión de números a texto | Cambia el tipo de salida de un campo sensible | Es intencional: prioriza no filtrar el valor; documentado. |
