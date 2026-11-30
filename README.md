@@ -441,4 +441,6 @@ Es un CRUD de clientes, vehículos y órdenes con Flask + SQLite. **No consume e
 
 ## 13. Licencia
 
-Este repositorio no incluye todavía un archivo `LICENSE`. Antes de redistribuir o publicar la distribución en PyPI, defina y agregue la licencia que corresponda.
+OCULTALO se distribuye bajo la [licencia MIT](LICENSE). Puedes usarlo, modificarlo y redistribuirlo, incluido el uso comercial, siempre que conserves el aviso de copyright y el texto de la licencia. El software se entrega «tal cual», sin garantías.
+
+La licencia cubre el código de este repositorio; no sustituye las obligaciones normativas de privacidad ni las decisiones sobre los datos que decidas anonimizar.
