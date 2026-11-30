@@ -91,6 +91,9 @@ extra:
     - icon: fontawesome/brands/github
       link: https://github.com/danielromo2001/ocultalo
       name: GitHub
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/ocultalo/
+      name: PyPI
 
 validation:
   omitted_files: warn

@@ -32,7 +32,7 @@ hide:
 
 ## Estado
 
-- Versión documentada: **1.1.0**.
+- Versión documentada: **1.1.0**, publicada en [PyPI](https://pypi.org/project/ocultalo/).
 - Distribución **`ocultalo`**; el import **`pii_anonymizer`** se mantiene estable.
 - Suite de **49 pruebas** y **97,70 % de cobertura**.
 - La app de taller es un repositorio separado y **no consume** la librería.

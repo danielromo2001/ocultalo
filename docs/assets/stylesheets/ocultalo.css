@@ -587,6 +587,16 @@ body {
   font: 500 0.7rem var(--oc-mono);
 }
 
+.oc-meta a {
+  color: var(--oc-purple-300);
+  text-decoration: none;
+}
+
+.oc-meta a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .oc-dot {
   width: 0.45rem;
   height: 0.45rem;

@@ -24,6 +24,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- Distribución publicada en PyPI: <https://pypi.org/project/ocultalo/>.
 - Licencia MIT declarada en `pyproject.toml` (PEP 639) y publicada en `LICENSE`.
 - Sitio de documentación con MkDocs Material y despliegue automático en GitHub
   Pages: <https://danielromo2001.github.io/ocultalo/>.

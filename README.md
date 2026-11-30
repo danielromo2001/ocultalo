@@ -7,6 +7,7 @@ OCULTALO es una **librería Python 3.11+** que sanitiza textos y estructuras ani
 - **Distribución:** `ocultalo`
 - **Importación:** `pii_anonymizer` (se mantiene por compatibilidad con la serie 1.x)
 - **Versión actual:** `1.1.0`
+- **PyPI:** <https://pypi.org/project/ocultalo/>
 - **Dependencias de ejecución:** ninguna; solo biblioteca estándar
 - **Documentación navegable:** <https://danielromo2001.github.io/ocultalo/>
 
@@ -54,13 +55,13 @@ El flujo real es:
 
 ### Desde PyPI
 
-Cuando la distribución esté publicada:
+La distribución está publicada en <https://pypi.org/project/ocultalo/>:
 
 ```bash
 pip install ocultalo
 ```
 
-Mientras tanto, use la instalación desde el repositorio.
+Si necesita el código fuente o quiere contribuir, use la instalación desde el repositorio.
 
 ### Desde el repositorio
 
@@ -97,7 +98,7 @@ mkdocs serve
 
 | Concepto | Valor | Motivo |
 | --- | --- | --- |
-| Distribución (PyPI/pip) | `ocultalo` | Marca del producto y nombre libre en PyPI. |
+| Distribución (PyPI/pip) | `ocultalo` | Marca del producto y nombre del paquete en PyPI. |
 | Paquete de importación | `pii_anonymizer` | Estabilidad de la API pública de la serie 1.x. |
 | Módulo de entrada | `pii_anonymizer.api` | Única frontera permitida para consumidores y extensiones. |
 
