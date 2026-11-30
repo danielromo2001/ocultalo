@@ -54,11 +54,13 @@ El flujo real es:
 
 ### Desde PyPI
 
+Cuando la distribución esté publicada:
+
 ```bash
 pip install ocultalo
 ```
 
-> La distribución está preparada para publicarse como `ocultalo`. Mientras no esté disponible en PyPI, use la instalación desde el repositorio.
+Mientras tanto, use la instalación desde el repositorio.
 
 ### Desde el repositorio
 
