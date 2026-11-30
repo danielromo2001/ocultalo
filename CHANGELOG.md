@@ -26,9 +26,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Sitio de documentación con MkDocs Material y despliegue automático en GitHub
   Pages: <https://danielromo2001.github.io/ocultalo/>.
+- Portada renovada con tema negro y violeta, tipografías Space Grotesk/Inter/
+  JetBrains Mono, ejemplos de entrada y salida, arquitectura, límites y llamada
+  a la acción.
 - Índice de documentación en `docs/index.md` y configuración `mkdocs.yml`.
 - Flujo de trabajo `.github/workflows/docs.yml` para construir y publicar el
   sitio en cada cambio de `main`.
+- Flujo de trabajo `.github/workflows/release.yml` para probar, construir y
+  publicar en PyPI mediante Trusted Publishing.
 - Diagrama de clases UML editable en
   `docs/02-tecnica/diagrama-clases-componente.drawio`, con Builder, Facade,
   Composite, Strategy, Chain of Responsibility y puertos/adaptadores.

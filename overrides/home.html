@@ -1,0 +1,405 @@
+{% extends "main.html" %}
+
+{% block tabs %}{% endblock %}
+
+{% block hero %}
+<section class="oc-hero" id="inicio">
+  <div class="oc-container oc-hero__inner">
+    <div class="oc-hero__copy">
+      <span class="oc-kicker">Librería Python · <b>0 dependencias</b></span>
+
+      <h1>Oculta la <em>PII</em> antes de que salga de tu proceso.</h1>
+
+      <p class="oc-lead">
+        OCULTALO detecta, enmascara y audita datos personales en textos y
+        estructuras anidadas. Se ejecuta en memoria, dentro de tu aplicación
+        Python, sin servidor, sin base de datos y sin llamadas de red.
+      </p>
+
+      <div class="oc-install">
+        <code><span class="oc-prompt">$</span>pip install git+https://github.com/<wbr>danielromo2001/ocultalo</code>
+        <button class="oc-copy" type="button" data-copy="pip install git+https://github.com/danielromo2001/ocultalo">Copiar</button>
+      </div>
+
+      <div class="oc-actions">
+        <a class="oc-btn oc-btn--primary" href="01-funcional/guia-de-uso/">Leer la guía</a>
+        <a class="oc-btn" href="https://github.com/danielromo2001/ocultalo">Ver en GitHub</a>
+      </div>
+
+      <div class="oc-meta">
+        <span><i class="oc-dot" aria-hidden="true"></i>Python 3.11+</span>
+        <span>49 pruebas · 97,7 % cobertura</span>
+        <span>Import: <code>pii_anonymizer</code></span>
+        <span>PyPI en preparación</span>
+      </div>
+    </div>
+
+    <div class="oc-hero__visual" aria-label="Ejemplo de uso de OCULTALO">
+      <div class="oc-window">
+        <div class="oc-window__bar">
+          <span></span><span></span><span></span>
+          <em>payload.py</em>
+        </div>
+        <pre class="oc-code"><code><span class="k">from</span> pii_anonymizer.api <span class="k">import</span> AnonymizerBuilder
+
+ocultalo = AnonymizerBuilder().with_default_rules().build()
+
+payload = {
+    <span class="s">"email"</span>: <span class="s">"ana@example.com"</span>,
+    <span class="s">"card"</span>: <span class="s">"4111 1111 1111 1111"</span>,
+    <span class="s">"password"</span>: <span class="s">"ClaveSuperSecreta2026"</span>,
+}
+
+safe = ocultalo.anonymize_map(payload)</code></pre>
+        <div class="oc-result">
+          <div class="oc-result__head">
+            <span class="oc-result__label">Salida</span>
+            <span class="oc-badge">entrada intacta</span>
+          </div>
+          <code>{
+  <span class="s">"email"</span>: <span class="s">"<span class="m">***</span>@example.com"</span>,
+  <span class="s">"card"</span>: <span class="s">"<span class="m">***************</span>1111"</span>,
+  <span class="s">"password"</span>: <span class="s">"<span class="m">hash:49c326…</span>"</span>
+}</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="oc-hero__nav" aria-label="Secciones de la portada">
+    <div class="oc-container">
+      <a href="#que-es">Qué es</a>
+      <a href="#operaciones">Operaciones</a>
+      <a href="#arquitectura">Arquitectura</a>
+      <a href="#integracion">Integración</a>
+      <a href="#limites">Límites</a>
+      <a href="#documentacion">Documentación</a>
+      <a href="https://github.com/danielromo2001/ocultalo">GitHub ↗</a>
+    </div>
+  </nav>
+</section>
+{% endblock %}
+
+{% block content %}
+<div class="oc-home">
+
+  <section class="oc-section" id="que-es">
+    <div class="oc-container">
+      <div class="oc-section__head">
+        <span class="oc-eyebrow">Qué es</span>
+        <h2>Una capa pequeña entre tus datos y el mundo</h2>
+        <p>
+          OCULTALO no reemplaza tu política de privacidad ni tu base de datos.
+          Aplica reglas explícitas justo antes de que un dato salga del proceso:
+          una línea de log, una respuesta, una exportación o un evento de analítica.
+        </p>
+      </div>
+
+      <div class="oc-split">
+        <div class="oc-prose">
+          <p>
+            <strong>Se ejecuta donde ya estás.</strong> Es una librería, no un
+            servicio HTTP: se importa dentro de la aplicación y no abre
+            conexiones, archivos ni bases de datos.
+          </p>
+          <p>
+            Construyes una instancia en el <em>composition root</em>, la
+            reutilizas y llamas a cuatro operaciones. Las reglas viven en
+            memoria y el paquete solo usa la biblioteca estándar.
+          </p>
+          <p>
+            El mismo objeto sirve para una API Flask o FastAPI, un comando de
+            consola, un job por lotes o una función Lambda.
+          </p>
+          <p>
+            <a href="01-funcional/guia-de-uso/">Ver la guía de uso →</a>
+          </p>
+        </div>
+
+        <div class="oc-compare">
+          <div class="oc-compare__card oc-compare__card--bad">
+            <div class="oc-compare__head">
+              <span>Sin control</span>
+              <span>PII en el log</span>
+            </div>
+            <pre><code>logger.info(<span class="s">"pago de %s con %s"</span>,
+            user.email, card)
+
+<span class="c"># pago de ana@example.com con 4111 1111 1111 1111</span></code></pre>
+          </div>
+
+          <div class="oc-compare__card oc-compare__card--good">
+            <div class="oc-compare__head">
+              <span>Con OCULTALO</span>
+              <span>Dato enmascarado</span>
+            </div>
+            <pre><code>logger.info(<span class="s">"pago de %s con %s"</span>,
+            ocultalo.anonymize_text(user.email),
+            ocultalo.anonymize_text(card))
+
+<span class="c"># pago de ***@example.com con ***************1111</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="operaciones">
+    <div class="oc-container">
+      <div class="oc-section__head">
+        <span class="oc-eyebrow">Operaciones</span>
+        <h2>Cuatro operaciones, una frontera pública</h2>
+        <p>
+          La API se importa desde <code>pii_anonymizer.api</code>. No hay
+          endpoints ni estado global obligatorio: solo objetos que puedes
+          inyectar y probar.
+        </p>
+      </div>
+
+      <div class="oc-cards">
+        <article class="oc-card">
+          <span class="oc-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16M4 12h10M4 17h7"/>
+              <path d="M17 14l3 3-3 3"/>
+            </svg>
+          </span>
+          <h3>Estructuras anidadas</h3>
+          <p>Recorre <code>dict</code> y <code>list</code>, devuelve una copia sanitizada y deja intacta la entrada original.</p>
+          <span class="oc-card__key">anonymize_map(data)</span>
+        </article>
+
+        <article class="oc-card">
+          <span class="oc-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 6h14M5 11h9M5 16h12M5 21h6"/>
+            </svg>
+          </span>
+          <h3>Texto libre</h3>
+          <p>Detecta correos y tarjetas dentro de líneas de log, trazas o mensajes antes de escribirlos.</p>
+          <span class="oc-card__key">anonymize_text(raw_text)</span>
+        </article>
+
+        <article class="oc-card">
+          <span class="oc-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14"/>
+              <circle cx="12" cy="12" r="9"/>
+            </svg>
+          </span>
+          <h3>Reglas propias</h3>
+          <p>Añade campos, detectores y estrategias sin tocar el núcleo. El dominio decide qué es sensible.</p>
+          <span class="oc-card__key">register_rule(rule)</span>
+        </article>
+
+        <article class="oc-card">
+          <span class="oc-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
+            </svg>
+          </span>
+          <h3>Evidencia</h3>
+          <p>Cuenta campos y categorías detectadas sin devolver valores PII. Útil para auditoría y pruebas.</p>
+          <span class="oc-card__key">audit_compliance(data)</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="arquitectura">
+    <div class="oc-container">
+      <div class="oc-section__head">
+        <span class="oc-eyebrow">Arquitectura</span>
+        <h2>Diseñada para auditarse, no solo para funcionar</h2>
+        <p>
+          Arquitectura Limpia, puertos y adaptadores, y patrones que mantienen
+          la frontera pequeña. El diagrama UML editable documenta 33 clases y
+          48 relaciones.
+        </p>
+      </div>
+
+      <div class="oc-arch">
+        <div class="oc-arch__flow">
+          <div class="oc-arch__row">
+            <span class="oc-node">Tu aplicación</span>
+            <span class="oc-arrow">→</span>
+            <span class="oc-node oc-node--accent">pii_anonymizer.api</span>
+            <span class="oc-arrow">→</span>
+            <span class="oc-node">application</span>
+            <span class="oc-arrow">→</span>
+            <span class="oc-node">domain</span>
+          </div>
+          <div class="oc-arch__row">
+            <span class="oc-node">adapters en memoria</span>
+            <span class="oc-arrow">↘</span>
+            <span class="oc-node">reglas</span>
+            <span class="oc-node">estrategias</span>
+            <span class="oc-node">detectores</span>
+          </div>
+          <p class="oc-arch__note">
+            La regla de dependencia apunta hacia el dominio. La infraestructura
+            se conecta mediante puertos y no contamina las políticas de
+            anonimización.
+          </p>
+          <a class="oc-card__key" href="02-tecnica/arquitectura-c4/">Ver arquitectura C4 →</a>
+        </div>
+
+        <div class="oc-patterns">
+          <div class="oc-pattern">
+            <strong>Builder</strong>
+            <span>Ensambla la fachada y las reglas en el arranque.</span>
+          </div>
+          <div class="oc-pattern">
+            <strong>Facade</strong>
+            <span><code>PiiAnonymizer</code> como puerto primario.</span>
+          </div>
+          <div class="oc-pattern">
+            <strong>Composite</strong>
+            <span>Recorre diccionarios, listas y escalares.</span>
+          </div>
+          <div class="oc-pattern">
+            <strong>Strategy</strong>
+            <span>Máscaras y detectores intercambiables.</span>
+          </div>
+          <div class="oc-pattern">
+            <strong>Chain</strong>
+            <span>Detectores evaluados en orden.</span>
+          </div>
+          <div class="oc-pattern">
+            <strong>Ports &amp; Adapters</strong>
+            <span>Dominio sin infraestructura.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="integracion">
+    <div class="oc-container">
+      <div class="oc-section__head">
+        <span class="oc-eyebrow">Integración</span>
+        <h2>Encaja donde ya estás</h2>
+        <p>
+          Construye una vez al arrancar y reutiliza la instancia. No hay
+          recursos que cerrar ni estado global obligatorio.
+        </p>
+      </div>
+
+      <div class="oc-split">
+        <div class="oc-prose">
+          <p>
+            <strong>Flask, FastAPI, Django, CLI o Lambda.</strong> La misma
+            instancia funciona en cualquier proceso Python. Inyéctala en tus
+            servicios o guárdala en el contenedor de composición de la
+            aplicación.
+          </p>
+          <div class="oc-chips" aria-label="Entornos compatibles">
+            <span>Flask</span>
+            <span>FastAPI</span>
+            <span>Django</span>
+            <span>CLI</span>
+            <span>Lambda</span>
+            <span>Jobs</span>
+          </div>
+          <p>
+            Para desarrollo y pruebas, instala el extra <code>dev</code> y
+            ejecuta <code>python -m pytest</code>. La suite no necesita red,
+            base de datos ni servicios externos.
+          </p>
+          <p>
+            <a href="https://github.com/danielromo2001/ocultalo#5-integración-en-cualquier-aplicación-python">Ver integración en el README →</a>
+          </p>
+        </div>
+
+        <div class="oc-snippet">
+          <div class="oc-snippet__head">composition_root.py</div>
+          <pre class="oc-code"><code><span class="c"># composition_root.py</span>
+<span class="k">from</span> pii_anonymizer.api <span class="k">import</span> AnonymizerBuilder
+
+anonymizer = AnonymizerBuilder().with_default_rules().build()
+
+<span class="c"># en el servicio</span>
+safe = anonymizer.anonymize_map(payload)
+log = anonymizer.anonymize_text(message)</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="limites">
+    <div class="oc-container">
+      <div class="oc-section__head">
+        <span class="oc-eyebrow">Límites</span>
+        <h2>Seguridad y límites, sin letra pequeña</h2>
+        <p>
+          Una herramienta útil debe decir también qué no hace. Estos son los
+          límites que un experto en anonimización debería conocer antes de
+          adoptarla.
+        </p>
+      </div>
+
+      <div class="oc-callout">
+        <div class="oc-callout__title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6l7-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <span>Lo que conviene saber</span>
+        </div>
+        <ul>
+          <li>Los detectores incluidos son expresiones regulares para correo y tarjeta; no son NER ni modelos de lenguaje.</li>
+          <li>El <em>hash</em> es irreversible, no cifrado. No sustituye el cifrado en reposo ni en tránsito.</li>
+          <li>Todo ocurre en memoria: no hay persistencia, red ni base de datos.</li>
+          <li>Las reglas deben revisarse contra la normativa y el dominio de cada organización.</li>
+          <li>No reemplaza controles de acceso, minimización ni una política de retención.</li>
+        </ul>
+        <p>
+          <a href="https://github.com/danielromo2001/ocultalo#8-seguridad-y-límites">Leer la sección de seguridad del README →</a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <div class="oc-stats">
+    <div class="oc-container">
+      <div class="oc-stats__grid">
+        <div class="oc-stat"><strong>0</strong><span>dependencias de ejecución</span></div>
+        <div class="oc-stat"><strong>4</strong><span>operaciones públicas</span></div>
+        <div class="oc-stat"><strong>49</strong><span>pruebas automatizadas</span></div>
+        <div class="oc-stat"><strong>97,7 %</strong><span>cobertura de código</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="oc-section oc-docs" id="documentacion">
+    <div class="oc-container">
+      <div class="oc-docs__inner">
+        {{ page.content }}
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-cta" id="empezar">
+    <div class="oc-container">
+      <div class="oc-cta__inner">
+        <span class="oc-eyebrow">Empieza</span>
+        <h2>Tu próximo log no necesita llevar un correo.</h2>
+        <p>
+          Instala OCULTALO, construye una instancia y empieza a enmascarar en
+          minutos. Sin servidor, sin base de datos y sin dependencias de
+          ejecución.
+        </p>
+        <div class="oc-install">
+          <code><span class="oc-prompt">$</span>pip install git+https://github.com/<wbr>danielromo2001/ocultalo</code>
+          <button class="oc-copy" type="button" data-copy="pip install git+https://github.com/danielromo2001/ocultalo">Copiar</button>
+        </div>
+        <div class="oc-actions">
+          <a class="oc-btn oc-btn--primary" href="01-funcional/guia-de-uso/">Leer la guía</a>
+          <a class="oc-btn" href="https://github.com/danielromo2001/ocultalo#6-api-pública">Ver API pública</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

@@ -10,29 +10,34 @@ strict: true
 
 theme:
   name: material
+  custom_dir: overrides
   language: es
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  font: false
   features:
     - navigation.sections
     - navigation.indexes
     - navigation.top
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
-      accent: indigo
+    - scheme: slate
+      primary: black
+      accent: deep-purple
       toggle:
-        icon: material/brightness-7
-        name: Cambiar a modo oscuro
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: indigo
-      accent: indigo
-      toggle:
-        icon: material/brightness-4
+        icon: material/weather-sunny
         name: Cambiar a modo claro
+    - scheme: default
+      primary: black
+      accent: deep-purple
+      toggle:
+        icon: material/weather-night
+        name: Cambiar a modo oscuro
 
 nav:
   - Inicio: index.md
@@ -74,8 +79,18 @@ markdown_extensions:
   - pymdownx.tabbed:
       alternate_style: true
 
+extra_css:
+  - assets/stylesheets/ocultalo.css
+
 extra_javascript:
   - https://unpkg.com/mermaid@11/dist/mermaid.min.js
+  - assets/javascripts/ocultalo.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/danielromo2001/ocultalo
+      name: GitHub
 
 validation:
   omitted_files: warn

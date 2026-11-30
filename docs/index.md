@@ -1,39 +1,10 @@
-# OCULTALO
-
-**Detección, enmascaramiento y auditoría de PII en memoria para aplicaciones Python.**
-
-OCULTALO es una librería Python 3.11+ que sanitiza textos y estructuras anidadas antes de que lleguen a logs, exportaciones, soporte o modelos analíticos. Se ejecuta dentro del proceso de la aplicación, sin servidor, sin base de datos y sin dependencias de ejecución.
-
-[Instalar y empezar](https://github.com/danielromo2001/ocultalo#4-quickstart){ .md-button .md-button--primary }
-[Ver el repositorio](https://github.com/danielromo2001/ocultalo){ .md-button }
-
-## Qué ofrece
-
-| Operación | Entrada | Salida |
-| --- | --- | --- |
-| `anonymize_map` | Diccionario anidado | Copia sanitizada sin mutar la entrada |
-| `anonymize_text` | Texto plano | Texto con PII enmascarada |
-| `register_rule` | `AnonymizationRule` | Regla registrada o reemplazada |
-| `audit_compliance` | Diccionario anidado | `ComplianceReport` con conteos, sin valores PII |
-
-## Cómo se consume
-
-OCULTALO es una **librería**, no un servicio HTTP. La API pública se importa desde `pii_anonymizer.api`:
-
-```python
-from pii_anonymizer.api import AnonymizerBuilder
-
-anonymizer = AnonymizerBuilder().with_default_rules().build()
-print(anonymizer.anonymize_text("Contacto: ana@example.com"))
-```
-
-| Concepto | Valor |
-| --- | --- |
-| Distribución | `ocultalo` |
-| Importación | `pii_anonymizer` |
-| Entrada pública | `pii_anonymizer.api` |
-| Servidor HTTP | No |
-| Dependencias de ejecución | Ninguna |
+---
+template: home.html
+description: OCULTALO es una librería Python para detectar, enmascarar y auditar PII en memoria, sin servidor ni dependencias de ejecución.
+hide:
+  - navigation
+  - toc
+---
 
 ## Documentación
 
@@ -62,10 +33,6 @@ print(anonymizer.anonymize_text("Contacto: ana@example.com"))
 ## Estado
 
 - Versión documentada: **1.1.0**.
-- Distribución renombrada a **OCULTALO** (`ocultalo`); el import `pii_anonymizer` se mantiene estable.
-- Suite de **49 pruebas** y **97,70 % de cobertura** (medición de 1.0.0; 1.1.0 no modifica el código de la librería).
+- Distribución **`ocultalo`**; el import **`pii_anonymizer`** se mantiene estable.
+- Suite de **49 pruebas** y **97,70 % de cobertura**.
 - La app de taller es un repositorio separado y **no consume** la librería.
-
-## Límites
-
-Los detectores incluidos son basados en expresiones regulares para correo y tarjeta; no son modelos de lenguaje ni NER. Las máscaras parciales conservan extremos y el hash es irreversible, pero no cifrado. Revise la sección de seguridad del [README](https://github.com/danielromo2001/ocultalo#8-seguridad-y-límites) antes de usarlo con datos de alta sensibilidad.
