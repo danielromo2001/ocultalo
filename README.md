@@ -342,7 +342,7 @@ domain ← application ← infrastructure
 - `infrastructure` depende de `domain` y `application`.
 - `api` conoce todas las capas y es el único *Composition Root*.
 
-El diagrama de clases UML y los diagramas de secuencia están en [Diagramas UML](docs/02-tecnica/diagramas-uml.md); el archivo editable es [diagrama-clases-componente.drawio](docs/02-tecnica/diagrama-clases-componente.drawio).
+El diagrama de clases UML y los diagramas de secuencia están en [Diagramas UML](https://danielromo2001.github.io/ocultalo/02-tecnica/diagramas-uml/); el archivo editable es [diagrama-clases-componente.drawio](https://github.com/danielromo2001/ocultalo/blob/main/docs/02-tecnica/diagrama-clases-componente.drawio).
 
 ## 8. Seguridad y límites
 
@@ -383,28 +383,28 @@ Estado actual: **49 pruebas aprobadas** y **97,70 % de cobertura** (medición de
 
 <https://danielromo2001.github.io/ocultalo/>
 
-### Índice del repositorio
+### Índice de documentación
 
 **Funcional**
 
-- [Problema y escenarios](docs/01-funcional/problema-y-escenarios.md)
-- [Requerimientos funcionales](docs/01-funcional/requerimientos-funcionales.md)
-- [Guía de uso](docs/01-funcional/guia-de-uso.md)
-- [Guía de extensión](docs/01-funcional/guia-de-extension.md)
+- [Problema y escenarios](https://danielromo2001.github.io/ocultalo/01-funcional/problema-y-escenarios/)
+- [Requerimientos funcionales](https://danielromo2001.github.io/ocultalo/01-funcional/requerimientos-funcionales/)
+- [Guía de uso](https://danielromo2001.github.io/ocultalo/01-funcional/guia-de-uso/)
+- [Guía de extensión](https://danielromo2001.github.io/ocultalo/01-funcional/guia-de-extension/)
 
 **Técnica**
 
-- [Arquitectura C4](docs/02-tecnica/arquitectura-c4.md)
-- [Diagramas UML](docs/02-tecnica/diagramas-uml.md)
-  - [Diagrama de clases del componente (Draw.io)](docs/02-tecnica/diagrama-clases-componente.drawio)
+- [Arquitectura C4](https://danielromo2001.github.io/ocultalo/02-tecnica/arquitectura-c4/)
+- [Diagramas UML](https://danielromo2001.github.io/ocultalo/02-tecnica/diagramas-uml/)
+  - [Diagrama de clases del componente (Draw.io)](https://github.com/danielromo2001/ocultalo/blob/main/docs/02-tecnica/diagrama-clases-componente.drawio)
   - [Diagrama de clases de la app de taller (repo externo)](https://github.com/danielromo2001/pii-anonymizer-workshop-app/blob/main/docs/diagrama-clases-app-taller.drawio)
-- [Calidad ISO/IEC 25010](docs/02-tecnica/calidad-iso25010.md)
-- [Matriz SOLID/GRASP](docs/02-tecnica/matriz-solid-grasp.md)
-- ADR-001: [Arquitectura Limpia y aislamiento de la API](docs/02-tecnica/adr/001-arquitectura-limpia-y-aislamiento-api.md)
-- ADR-002: [Patrón creacional Builder](docs/02-tecnica/adr/002-patron-creacional-builder.md)
-- ADR-003: [Patrón estructural Composite](docs/02-tecnica/adr/003-patron-estructural-composite.md)
-- ADR-004: [Patrones de comportamiento Strategy y Chain](docs/02-tecnica/adr/004-patrones-comportamiento-strategy-chain.md)
-- ADR-005: [Evaluación de migración a Rust](docs/02-tecnica/adr/005-evaluacion-migracion-rust.md)
+- [Calidad ISO/IEC 25010](https://danielromo2001.github.io/ocultalo/02-tecnica/calidad-iso25010/)
+- [Matriz SOLID/GRASP](https://danielromo2001.github.io/ocultalo/02-tecnica/matriz-solid-grasp/)
+- ADR-001: [Arquitectura Limpia y aislamiento de la API](https://danielromo2001.github.io/ocultalo/02-tecnica/adr/001-arquitectura-limpia-y-aislamiento-api/)
+- ADR-002: [Patrón creacional Builder](https://danielromo2001.github.io/ocultalo/02-tecnica/adr/002-patron-creacional-builder/)
+- ADR-003: [Patrón estructural Composite](https://danielromo2001.github.io/ocultalo/02-tecnica/adr/003-patron-estructural-composite/)
+- ADR-004: [Patrones de comportamiento Strategy y Chain](https://danielromo2001.github.io/ocultalo/02-tecnica/adr/004-patrones-comportamiento-strategy-chain/)
+- ADR-005: [Evaluación de migración a Rust](https://danielromo2001.github.io/ocultalo/02-tecnica/adr/005-evaluacion-migracion-rust/)
 
 ### Generar el sitio localmente
 
