@@ -4,7 +4,7 @@ Esta guía muestra las cuatro funcionalidades de la API pública con entradas, s
 
 ## 1. Instalación y primer uso
 
-Cuando la distribución esté publicada en PyPI:
+La distribución está publicada en PyPI:
 
 ```bash
 pip install ocultalo
