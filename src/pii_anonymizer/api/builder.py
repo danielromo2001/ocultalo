@@ -6,6 +6,9 @@ from typing import Self
 
 from pii_anonymizer._internal.application.facade import DefaultPiiAnonymizer
 from pii_anonymizer._internal.application.ports import PiiAnonymizer
+from pii_anonymizer._internal.application.services.text_processing import (
+    TextSanitizer,
+)
 from pii_anonymizer._internal.application.use_cases.anonymize_map import (
     AnonymizeMapUseCase,
 )
@@ -42,7 +45,11 @@ from pii_anonymizer._internal.infrastructure.strategies.salt import (
     RandomSaltProvider,
 )
 from pii_anonymizer._internal.infrastructure.traversal.composite import (
+    CompositeComplianceAuditor,
     CompositeStructureTraverser,
+)
+from pii_anonymizer._internal.infrastructure.traversal.nodes import (
+    default_node_registry,
 )
 
 
@@ -136,12 +143,15 @@ class AnonymizerBuilder:
         for rule in self._pending_rules.values():
             repository.save(rule)
 
-        traverser = CompositeStructureTraverser()
+        text_sanitizer = TextSanitizer()
+        node_registry = default_node_registry()
+        traverser = CompositeStructureTraverser(text_sanitizer, node_registry)
+        auditor = CompositeComplianceAuditor(text_sanitizer, node_registry)
         return DefaultPiiAnonymizer(
             anonymize_map_use_case=AnonymizeMapUseCase(repository, traverser),
-            anonymize_text_use_case=AnonymizeTextUseCase(repository),
+            anonymize_text_use_case=AnonymizeTextUseCase(repository, text_sanitizer),
             register_rule_use_case=RegisterRuleUseCase(repository),
-            audit_compliance_use_case=AuditComplianceUseCase(repository, traverser),
+            audit_compliance_use_case=AuditComplianceUseCase(repository, auditor),
         )
 
     @staticmethod

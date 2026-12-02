@@ -4,6 +4,61 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## 1.2.0 - 2026-12-01
+
+### Added
+
+- `TextProcessingSession` y `TextSanitizer`: la detección y el reemplazo se
+  separan en dos fases; la política de solapamientos fusiona intervalos y
+  enmascara la región completa, sin dejar fragmentos de PII visibles.
+- `RuleIndex`: normalización y precedencia de reglas centralizadas en un único
+  componente de aplicación.
+- Contextos de recorrido diferenciados para enmascaramiento y auditoría; la
+  auditoría inspecciona sin invocar `MaskingStrategy.mask`.
+- `NodeRegistry` y nodos compuestos ampliados: `dict`, `list`, `tuple`, `set`,
+  `Decimal` y `UUID`; las reglas de campo se heredan en contenedores anidados.
+- Sanitización de claves textuales de diccionarios con los detectores
+  registrados; una colisión de claves lanza `KeyCollisionError`.
+- Límite configurable de profundidad y detección de ciclos en estructuras
+  recursivas.
+- Excepciones de dominio `InvalidTextMatchError`, `UnsupportedValueError`,
+  `RecursiveStructureError` y `KeyCollisionError`.
+- Workflow `.github/workflows/ci.yml` con matriz Python 3.11–3.14, `ruff`,
+  `mypy` y cobertura con umbral mínimo.
+- Configuración de `ruff` y `mypy` en `pyproject.toml` y dependencias de
+  desarrollo asociadas.
+
+### Changed
+
+- `AnonymizationRule` valida y normaliza `field_names` a una tupla inmutable y
+  expone `normalized_field_names`.
+- `ComplianceReport` y `TextMatch` validan sus invariantes en construcción.
+- Los campos sensibles con tipos no soportados fallan cerrado en lugar de
+  devolverse sin transformar.
+- La resolución de reglas ya no vive en el repositorio ni en el puerto
+  `RuleRepository`: `find_by_field` y `get_detector_rules` se eliminan.
+- `DetectorChain` solo detecta; el reemplazo y la política de solapamientos
+  pasan a `TextSanitizer`.
+- La versión de `pyproject.toml`, el README y el CHANGELOG se alinean en
+  `1.2.0`.
+
+### Security
+
+- Los solapamientos entre coincidencias se fusionan antes de reemplazar: no
+  quedan caracteres sensibles entre dos intervalos parcialmente solapados.
+- Si un clúster mezcla reglas o categorías, se aplica una máscara total a la
+  región y el reporte registra todas las firmas implicadas; la estrategia de
+  una detección no puede conservar PII de otra.
+- Un detector que devuelve un rango fuera del texto o un objeto distinto de
+  `TextMatch` provoca `InvalidTextMatchError`; no se ignora la detección.
+- `FrozenDict` bloquea también la asignación aumentada (`|=`) y sus copias
+  devuelven la misma instancia inmutable.
+- Las claves de diccionario también se consideran superficie de exposición.
+- La auditoría no ejecuta estrategias de enmascaramiento, por lo que no puede
+  alterar el payload ni depender de efectos secundarios.
+- Las estructuras cíclicas y excesivamente profundas se rechazan de forma
+  explícita en lugar de provocar recursión ilimitada.
+
 ## 1.1.0 - 2026-11-30
 
 ### Changed

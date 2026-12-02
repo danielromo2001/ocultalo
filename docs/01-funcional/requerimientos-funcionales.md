@@ -22,26 +22,30 @@
 
 **Caso de uso:** UC-01 `anonymize_map`.
 
-**Descripción:** recorrer un diccionario que puede contener listas y diccionarios anidados, aplicar las reglas activas y retornar una copia sanitizada.
+**Descripción:** recorrer un diccionario que puede contener listas, tuplas, conjuntos y diccionarios anidados, aplicar las reglas activas y retornar una copia sanitizada.
 
 **Criterios de aceptación:**
 
 1. El valor retornado es un `dict` nuevo; la raíz y todos los contenedores descendientes son objetos nuevos.
-2. El diccionario de entrada y sus listas/diccionarios internos permanecen **exactamente iguales** después de la llamada.
-3. Una clave que coincide con `field_names` de una regla, comparada sin distinguir mayúsculas, aplica la estrategia de esa regla al valor completo.
-4. Si el valor de un campo sensible es `str`, se enmascara con `MaskingStrategy.mask`.
-5. Si el valor de un campo sensible es `int` o `float`, se convierte a texto para enmascararlo y se retorna la cadena resultante.
+2. El diccionario de entrada y sus contenedores internos permanecen **exactamente iguales** después de la llamada.
+3. Una clave que coincide con `field_names` de una regla, comparada sin distinguir mayúsculas ni espacios, aplica la estrategia de esa regla al valor completo.
+4. Si el valor de un campo sensible es `str`, se enmascara con `MaskingStrategy.mask`; si la regla tiene detector, primero se aplican sus coincidencias.
+5. Si el valor de un campo sensible es `int`, `float`, `Decimal` o `UUID`, se convierte a texto para enmascararlo y se retorna la cadena resultante.
 6. Si el valor de un campo sensible es `None` o `bool`, se conserva sin cambios.
-7. Los valores de texto de campos no sensibles se examinan con los detectores activos; si hay coincidencias, se enmascaran sin alterar el resto del texto.
-8. Los valores primitivos no sensibles (`int`, `float`, `bool`, `None`) se conservan con su tipo.
-9. Las listas se recorren elemento a elemento, incluyendo listas de diccionarios y anidamientos de tres o más niveles.
-10. Un diccionario vacío retorna un diccionario vacío nuevo.
-11. Una entrada que no sea `dict` lanza `TypeError`.
-12. Los campos sin regla y sin coincidencias de detector se copian sin cambios.
+7. Un campo sensible con un tipo no soportado (por ejemplo, una lista) lanza `UnsupportedValueError`: la librería falla cerrada y no devuelve el valor sin transformar.
+8. Los valores de texto de campos no sensibles se examinan con los detectores activos; si hay coincidencias, se enmascaran sin alterar el resto del texto.
+9. Los valores primitivos no sensibles (`int`, `float`, `bool`, `None`) se conservan con su tipo.
+10. Las listas, tuplas y conjuntos se recorren elemento a elemento, incluyendo anidamientos de tres o más niveles; se preserva el tipo de contenedor.
+11. Las reglas de campo se heredan hacia los contenedores anidados: un campo sensible que contiene un `dict` o una `list` aplica su regla a las hojas descendientes.
+12. Las claves textuales de los diccionarios se sanitizan con los detectores activos. Si dos claves distintas colisionan tras la sanitización, se lanza `KeyCollisionError`.
+13. Los ciclos de contenedores y el anidamiento superior a `max_depth` (100 por defecto) lanzan `RecursiveStructureError` en lugar de provocar recursión ilimitada.
+14. Un diccionario vacío retorna un diccionario vacío nuevo.
+15. Una entrada que no sea `dict` lanza `TypeError`.
+16. Los campos sin regla y sin coincidencias de detector se copian sin cambios.
 
-**Excepciones:** `TypeError` si `data` no es un diccionario. Los errores de una estrategia personalizada se propagan sin envolver.
+**Excepciones:** `TypeError` si `data` no es un diccionario; `UnsupportedValueError` si un campo sensible contiene un tipo no soportado; `RecursiveStructureError` ante ciclos o profundidad excesiva; `KeyCollisionError` si claves sanitizadas colisionan. Los errores de una estrategia personalizada se propagan sin envolver.
 
-**Trazabilidad:** `tests/test_anonymize_map.py`.
+**Trazabilidad:** `tests/test_anonymize_map.py`, `tests/test_extensibility.py`.
 
 ---
 
@@ -55,16 +59,17 @@
 
 1. Se detectan todas las coincidencias de todos los detectores activos.
 2. Los reemplazos se resuelven de derecha a izquierda para no invalidar los índices.
-3. Ante solapamiento, se conserva la coincidencia que inicia primero; a igual inicio, la de mayor longitud.
-4. Las coincidencias con índices fuera de rango o rangos vacíos se ignoran sin lanzar excepción.
-5. Una cadena vacía retorna una cadena vacía.
-6. Un texto sin PII retorna exactamente el mismo contenido.
-7. Se soportan múltiples correos y tarjetas en una misma línea.
-8. La salida no contiene los valores originales de las coincidencias enmascaradas.
-9. Se preservan los caracteres no afectados y el orden del texto.
-10. Si no hay reglas con detector, el texto se retorna sin cambios.
+3. Los intervalos que se solapan o se tocan se agrupan en una única región. Si todas las detecciones del clúster comparten regla y categoría, la región se enmascara con la estrategia representativa; si mezclan reglas o categorías, se aplica una máscara total (`*`) para no conservar fragmentos de otra detección. No quedan fragmentos sensibles entre dos coincidencias parcialmente solapadas.
+4. La coincidencia representativa es la que inicia primero; a igual inicio, la de mayor longitud y, como desempate estable, la de menor `rule_id`.
+5. Un rango fuera del texto o un objeto distinto de `TextMatch` devuelto por un detector lanza `InvalidTextMatchError`; no se ignora silenciosamente.
+6. Una cadena vacía retorna una cadena vacía.
+7. Un texto sin PII retorna exactamente el mismo contenido.
+8. Se soportan múltiples correos y tarjetas en una misma línea.
+9. La salida no contiene los valores originales de las coincidencias enmascaradas.
+10. Se preservan los caracteres no afectados y el orden del texto.
+11. Si no hay reglas con detector, el texto se retorna sin cambios.
 
-**Excepciones:** las excepciones de detectores o estrategias personalizadas se propagan.
+**Excepciones:** `TypeError` si el texto no es una cadena en las fachadas públicas; `InvalidTextMatchError` si un detector viola el contrato de rangos o de tipo. Las excepciones de estrategias personalizadas se propagan.
 
 **Trazabilidad:** `tests/test_anonymize_text.py`, `tests/test_extensibility.py`.
 
@@ -99,22 +104,23 @@
 
 **Caso de uso:** UC-04 `audit_compliance`.
 
-**Descripción:** ejecutar el mismo recorrido de `anonymize_map`, descartar la copia sanitizada y retornar únicamente un `ComplianceReport`.
+**Descripción:** recorrer la estructura con un contexto de auditoría que inspecciona las coincidencias sin ejecutar estrategias de enmascaramiento, descartar la copia no transformada y retornar únicamente un `ComplianceReport`.
 
 **Criterios de aceptación:**
 
-1. `total_fields_scanned` cuenta cada valor escalar visitado, incluidos `None`, booleanos y elementos de listas.
-2. `anonymized_fields_count` cuenta cada valor escalar transformado al menos una vez.
+1. `total_fields_scanned` cuenta cada valor escalar visitado, incluidos `None`, booleanos y elementos de listas, tuplas y conjuntos.
+2. `anonymized_fields_count` cuenta cada valor escalar cubierto al menos una vez por una regla o detector.
 3. `detected_categories` cuenta **hallazgos**: un campo con dos correos aporta 2 a `EMAIL`, aunque cuente como 1 campo anonimizado.
 4. Las reglas de campo usan la categoría del detector si existe; en caso contrario usan su `rule_id`.
-5. `applied_rule_ids` contiene identificadores únicos en el orden en que se aplicaron.
+5. `applied_rule_ids` contiene identificadores únicos en el orden en que se detectaron.
 6. El reporte **no contiene** valores PII, fragmentos sensibles ni la estructura de entrada.
 7. La auditoría no muta el diccionario analizado.
-8. Un diccionario vacío produce conteos en cero, diccionario vacío y tupla vacía.
-9. El reporte es inmutable a nivel de atributos.
-10. La auditoría puede ejecutarse con independencia de llamadas previas (sin estado residual).
+8. La auditoría **no invoca** `MaskingStrategy.mask`; una estrategia con efectos secundarios no se ejecuta durante `audit_compliance`.
+9. Un diccionario vacío produce conteos en cero, diccionario vacío y tupla vacía.
+10. El reporte es inmutable y valida sus invariantes en construcción.
+11. La auditoría puede ejecutarse con independencia de llamadas previas (sin estado residual) y aplica la misma política de ciclos y profundidad que `anonymize_map`.
 
-**Excepciones:** `TypeError` si `data` no es un diccionario.
+**Excepciones:** `TypeError` si `data` no es un diccionario; `RecursiveStructureError` ante ciclos o profundidad excesiva; `UnsupportedValueError` si un campo sensible contiene un tipo no soportado.
 
 **Trazabilidad:** `tests/test_compliance_audit.py`.
 

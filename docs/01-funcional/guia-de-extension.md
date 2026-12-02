@@ -77,7 +77,7 @@ Reglas del contrato:
 
 - `start` es inclusivo y `end` exclusivo, ambos referidos al texto original completo.
 - `start` debe ser menor que `end`.
-- Los índices fuera de rango se ignoran de forma defensiva, pero un detector correcto no debe producirlos.
+- Los índices fuera de rango o un objeto distinto de `TextMatch` lanzan `InvalidTextMatchError`; el motor falla cerrado en lugar de ignorar una detección defectuosa.
 - `category` debe ser estable y legible; se usa en `ComplianceReport.detected_categories`.
 - No incluya `matched_text` en logs de auditoría.
 - Evite expresiones regulares con retroceso catastrófico (ReDoS).
@@ -252,13 +252,15 @@ La prueba valida el comportamiento observable y demuestra que la dependencia es 
 Cuando varias reglas con detector coinciden sobre el mismo texto:
 
 1. Cada detector reporta sus coincidencias.
-2. Se descartan rangos inválidos o vacíos.
-3. Se ordenan por inicio ascendente y, a igual inicio, por longitud descendente.
-4. Se acepta la primera coincidencia y se descartan las que se solapan con ella.
-5. Los reemplazos se aplican de derecha a izquierda para conservar los índices.
-6. Las categorías y reglas aplicadas se agregan al reporte de auditoría.
+2. Se validan los rangos; un rango inválido o un objeto distinto de `TextMatch` lanza `InvalidTextMatchError`.
+3. Se ordenan por inicio ascendente, longitud descendente y `rule_id` como desempate estable.
+4. Las coincidencias que se solapan o se tocan se agrupan en un clúster; el clúster se convierte en una región que cubre desde el inicio de la primera hasta el final máximo.
+5. Si todo el clúster comparte regla y categoría, la región se enmascara con la estrategia de la coincidencia representativa.
+6. Si el clúster mezcla reglas o categorías, se aplica una máscara total (`*`) a la región para no conservar fragmentos de otra detección.
+7. Los reemplazos se aplican de derecha a izquierda para conservar los índices.
+8. Las categorías y reglas aplicadas se agregan al reporte de auditoría; un clúster mixto reporta todas sus firmas.
 
-Consecuencia práctica: **el orden de registro importa** cuando dos detectores reportan exactamente el mismo rango. Registre primero la regla cuya estrategia deba ganar.
+Consecuencia práctica: **el orden de registro importa** cuando dos detectores de la misma regla y categoría reportan exactamente el mismo rango. Registre primero la regla cuya estrategia deba representar el clúster. La política prioriza no dejar PII visible sobre la legibilidad de la máscara.
 
 ## 9. Checklist de una extensión lista para producción
 
@@ -283,7 +285,7 @@ Consecuencia práctica: **el orden de registro importa** cuando dos detectores r
 | La regla no se aplica en texto | No tiene `detector` | Agregue un `SensitivePatternDetector`. |
 | Se lanza `InvalidRuleError` | Falta `field_names`, falta `detector`, `rule_id` vacío o estrategia nula | Complete el criterio de aplicación. |
 | El reemplazo se desplaza | Índices calculados sobre texto modificado | Retorne índices absolutos sobre el texto original. |
-| Una coincidencia se ignora | Rango vacío, fuera de límites o solapado | Revise el patrón y el orden de las reglas. |
+| Una coincidencia se ignora | Rango vacío, fuera de límites o inválido | Revise el patrón y los índices que retorna el detector. |
 | El hash cambia entre ejecuciones | `RandomSaltProvider` genera un *salt* nuevo | Inyecte un proveedor estable. |
 | El reporte muestra una categoría inesperada | La regla de campo usa la categoría del detector si existe | Use `rule_id` sin detector o ajuste la categoría. |
 

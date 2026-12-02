@@ -133,6 +133,26 @@ def test_rule_normalizes_identifier_and_field_names() -> None:
 
     assert rule.rule_id == "legacy_id"
     assert rule.field_names == ("email",)
+    assert rule.normalized_field_names == ("email",)
+
+
+def test_rule_accepts_any_iterable_of_field_names() -> None:
+    rule = AnonymizationRule(
+        "codes",
+        AnonymizerBuilder.partial_mask_strategy(),
+        field_names=["code", " pin "],
+    )
+
+    assert rule.normalized_field_names == ("code", "pin")
+
+
+def test_rule_rejects_non_iterable_or_non_textual_field_names() -> None:
+    strategy = AnonymizerBuilder.partial_mask_strategy()
+
+    with pytest.raises(InvalidRuleError):
+        AnonymizationRule("x", strategy, field_names=42)  # type: ignore[arg-type]
+    with pytest.raises(InvalidRuleError):
+        AnonymizationRule("x", strategy, field_names=(1,))  # type: ignore[arg-type]
 
 
 def test_rule_accepts_none_field_names_when_detector_is_present() -> None:

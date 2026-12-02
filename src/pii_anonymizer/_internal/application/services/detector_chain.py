@@ -1,8 +1,8 @@
-"""Cadena de detección y resolución de reemplazos de texto.
+"""Cadena de detección de PII.
 
 Implementa el patrón de comportamiento **Chain of Responsibility** para
-encadenar detectores y el patrón **Strategy** para transformar cada
-coincidencia con la estrategia declarada por su regla.
+encadenar detectores. La cadena solo detecta: no resuelve solapamientos ni
+aplica estrategias. Esas responsabilidades viven en ``TextProcessingSession``.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
+from pii_anonymizer._internal.domain.exceptions import InvalidTextMatchError
 from pii_anonymizer._internal.domain.models import AnonymizationRule, TextMatch
 from pii_anonymizer._internal.domain.ports import (
     MaskingStrategy,
@@ -18,28 +19,15 @@ from pii_anonymizer._internal.domain.ports import (
 
 
 @dataclass(frozen=True, slots=True)
-class AppliedMask:
-    """Metadatos de un reemplazo efectivamente aplicado sobre un texto.
-
-    No contiene el valor original ni el valor enmascarado; solo permite
-    contabilizar hallazgos para el reporte de auditoría.
+class Detection:
+    """Coincidencia detectada junto con la regla que la resolverá.
 
     Attributes:
-        rule_id: Regla que aportó la estrategia de enmascaramiento.
-        category: Categoría PII reportada por el detector.
-        start: Índice inclusivo original del reemplazo.
-        end: Índice exclusivo original del reemplazo.
+        match: Rango y texto reportados por el detector.
+        strategy: Estrategia de la regla que aportó el detector.
+        rule_id: Identificador de la regla que aportó el detector.
+        category: Categoría reportada por el detector.
     """
-
-    rule_id: str
-    category: str
-    start: int
-    end: int
-
-
-@dataclass(frozen=True, slots=True)
-class _Candidate:
-    """Coincidencia interna asociada a la regla que la resolverá."""
 
     match: TextMatch
     strategy: MaskingStrategy
@@ -64,27 +52,42 @@ class _DetectorHandler:
         self._next = next_handler
         return next_handler
 
-    def handle(self, text: str, collected: list[_Candidate]) -> None:
-        """Detecta coincidencias, las acumula y delega al siguiente eslabón."""
+    @property
+    def next(self) -> "_DetectorHandler | None":
+        """Siguiente eslabón de la cadena, si existe."""
+        return self._next
+
+    def detect(self, text: str) -> tuple[Detection, ...]:
+        """Detecta coincidencias y las asocia a la regla de este eslabón.
+
+        Raises:
+            InvalidTextMatchError: Si el detector devuelve un objeto que no es
+                un :class:`TextMatch`; el contrato se valida para no ignorar
+                silenciosamente una detección defectuosa.
+        """
+        detections: list[Detection] = []
         for match in self._detector.detect(text):
-            collected.append(
-                _Candidate(
+            if not isinstance(match, TextMatch):
+                raise InvalidTextMatchError(
+                    f"El detector de la regla '{self._rule.rule_id}' "
+                    "no devolvió una instancia de TextMatch."
+                )
+            detections.append(
+                Detection(
                     match=match,
                     strategy=self._rule.strategy,
                     rule_id=self._rule.rule_id,
                     category=self._detector.category,
                 )
             )
-        if self._next is not None:
-            self._next.handle(text, collected)
+        return tuple(detections)
 
 
 class DetectorChain:
-    """Encadena los detectores activos y aplica las estrategias asociadas.
+    """Encadena los detectores activos y devuelve sus coincidencias.
 
-    Los rangos se resuelven de derecha a izquierda para no invalidar los
-    índices de las coincidencias restantes. Ante solapamientos se conserva
-    la coincidencia que inicia primero y, a igual inicio, la más larga.
+    La cadena es iterativa: un número elevado de reglas no consume pila de
+    recursión. Los detectores se evalúan en el orden de registro.
     """
 
     def __init__(self, rules: Iterable[AnonymizationRule]) -> None:
@@ -106,72 +109,21 @@ class DetectorChain:
                 tail.set_next(handler)
             tail = handler
 
-    def apply(self, text: str) -> str:
-        """Retorna el texto con todas las coincidencias válidas enmascaradas.
+    def detect(self, text: str) -> tuple[Detection, ...]:
+        """Retorna todas las coincidencias detectadas en ``text``.
 
         Args:
-            text: Texto plano a sanitizar.
+            text: Texto plano a analizar.
 
         Returns:
-            Texto sanitizado; ``text`` sin cambios si no hay detectores o
-            coincidencias.
-        """
-        sanitized, _ = self.apply_detailed(text)
-        return sanitized
-
-    def apply_detailed(self, text: str) -> tuple[str, tuple[AppliedMask, ...]]:
-        """Sanitiza ``text`` y retorna metadatos de los reemplazos aplicados.
-
-        Args:
-            text: Texto plano a sanitizar.
-
-        Returns:
-            Tupla ``(texto_sanitizado, reemplazos_aplicados)``.
+            Coincidencias en el orden de los eslabones y de sus detectores.
         """
         if not text or self._head is None:
-            return text, ()
+            return ()
 
-        candidates: list[_Candidate] = []
-        self._head.handle(text, candidates)
-
-        accepted = self._resolve_overlaps(candidates, len(text))
-        sanitized = text
-        applied: list[AppliedMask] = []
-        for candidate in reversed(accepted):
-            match = candidate.match
-            sanitized = (
-                sanitized[: match.start]
-                + candidate.strategy.mask(sanitized[match.start : match.end])
-                + sanitized[match.end :]
-            )
-            applied.append(
-                AppliedMask(
-                    rule_id=candidate.rule_id,
-                    category=candidate.category,
-                    start=match.start,
-                    end=match.end,
-                )
-            )
-        applied.reverse()
-        return sanitized, tuple(applied)
-
-    @staticmethod
-    def _resolve_overlaps(
-        candidates: list[_Candidate],
-        text_length: int,
-    ) -> list[_Candidate]:
-        """Filtra coincidencias fuera de rango y resuelve solapamientos."""
-        valid = [
-            candidate
-            for candidate in candidates
-            if 0 <= candidate.match.start < candidate.match.end <= text_length
-        ]
-        valid.sort(key=lambda candidate: (candidate.match.start, -candidate.match.end))
-
-        accepted: list[_Candidate] = []
-        last_end = -1
-        for candidate in valid:
-            if candidate.match.start >= last_end:
-                accepted.append(candidate)
-                last_end = candidate.match.end
-        return accepted
+        collected: list[Detection] = []
+        handler: _DetectorHandler | None = self._head
+        while handler is not None:
+            collected.extend(handler.detect(text))
+            handler = handler.next
+        return tuple(collected)

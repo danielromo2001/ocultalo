@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 
-from pii_anonymizer.api import AnonymizerBuilder
-from tests.doubles import FixedSaltProviderStub
+import pytest
+
+from pii_anonymizer.api import (
+    AnonymizationRule,
+    AnonymizerBuilder,
+    ComplianceReport,
+    InvalidTextMatchError,
+    TextMatch,
+)
+from tests.doubles import FixedSaltProviderStub, SpyMaskingStrategy
 
 
 def _build_anonymizer():
@@ -113,3 +122,133 @@ def test_document_id_numeric_is_anonymized() -> None:
     assert report.anonymized_fields_count == 1
     assert report.applied_rule_ids == ("document_id",)
     assert report.detected_categories == {"document_id": 1}
+
+
+def test_report_categories_are_immutable() -> None:
+    anonymizer = _build_anonymizer()
+    report = anonymizer.audit_compliance({"password": "secreto"})
+
+    with pytest.raises(TypeError):
+        report.detected_categories["HACK"] = 99
+
+
+def test_invalid_text_match_is_rejected_at_construction() -> None:
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("EMAIL", -1, 2, "x")
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("EMAIL", 2, 2, "x")
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("", 0, 1, "x")
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("EMAIL", True, 2, "x")
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("EMAIL", 0, True, "x")
+    with pytest.raises(InvalidTextMatchError):
+        TextMatch("EMAIL", 0, 1, "")
+
+
+def test_report_validates_counts_and_category_metadata() -> None:
+    with pytest.raises(ValueError):
+        ComplianceReport(-1, 0)
+    with pytest.raises(ValueError):
+        ComplianceReport(1, 2)
+    with pytest.raises(ValueError):
+        ComplianceReport(True, 0)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ComplianceReport(1, 1, detected_categories=[])  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ComplianceReport(1, 1, detected_categories={"": 1})
+    with pytest.raises(ValueError):
+        ComplianceReport(1, 1, detected_categories={"EMAIL": -1})
+    with pytest.raises(ValueError):
+        ComplianceReport(1, 1, detected_categories={"EMAIL": True})  # type: ignore[dict-item]
+
+
+def test_report_copy_and_deepcopy_return_same_immutable_mapping() -> None:
+    report = ComplianceReport(1, 1, detected_categories={"EMAIL": 1})
+
+    assert report.detected_categories.copy() is report.detected_categories
+    assert copy.copy(report.detected_categories) is report.detected_categories
+    assert copy.deepcopy(report.detected_categories) is report.detected_categories
+
+
+def test_report_categories_block_augmented_assignment() -> None:
+    report = ComplianceReport(1, 1, detected_categories={"EMAIL": 1})
+    categories = report.detected_categories
+
+    with pytest.raises(TypeError):
+        categories |= {"HACK": 99}
+
+    assert report.detected_categories == {"EMAIL": 1}
+
+
+def test_audit_does_not_invoke_masking_strategies() -> None:
+    spy = SpyMaskingStrategy()
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "password",
+                spy,
+                field_names=("password",),
+            )
+        )
+        .build()
+    )
+
+    report = anonymizer.audit_compliance({"password": "dato-sensible"})
+
+    assert spy.calls == []
+    assert report.total_fields_scanned == 1
+    assert report.anonymized_fields_count == 1
+    assert report.detected_categories == {"password": 1}
+
+
+def test_audit_handles_nested_sensitive_containers_without_masking() -> None:
+    spy = SpyMaskingStrategy()
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "token",
+                spy,
+                field_names=("token",),
+            )
+        )
+        .build()
+    )
+
+    report = anonymizer.audit_compliance({"token": ["uno", "dos"]})
+
+    assert spy.calls == []
+    assert report.total_fields_scanned == 2
+    assert report.anonymized_fields_count == 2
+    assert report.detected_categories == {"token": 2}
+
+
+def test_audit_preserves_none_and_bool_in_sensitive_fields() -> None:
+    anonymizer = _build_anonymizer()
+
+    report = anonymizer.audit_compliance({"password": None, "token": True})
+
+    assert report.total_fields_scanned == 2
+    assert report.anonymized_fields_count == 0
+    assert report.detected_categories == {}
+
+
+def test_audit_rejects_unsupported_sensitive_values() -> None:
+    anonymizer = _build_anonymizer()
+
+    with pytest.raises(TypeError):
+        anonymizer.audit_compliance({"password": object()})
+
+
+def test_audit_uses_detector_for_sensitive_text_field() -> None:
+    anonymizer = _build_anonymizer()
+
+    report = anonymizer.audit_compliance({"email": "ana@example.com"})
+
+    assert report.total_fields_scanned == 1
+    assert report.anonymized_fields_count == 1
+    assert report.detected_categories == {"EMAIL": 1}
+    assert report.applied_rule_ids == ("email",)

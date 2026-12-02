@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from pii_anonymizer.api import AnonymizerBuilder
 
 
@@ -38,6 +40,13 @@ def test_empty_text_returns_empty_text() -> None:
     anonymizer = _build_anonymizer()
 
     assert anonymizer.anonymize_text("") == ""
+
+
+def test_rejects_non_string_input() -> None:
+    anonymizer = _build_anonymizer()
+
+    with pytest.raises(TypeError):
+        anonymizer.anonymize_text(None)  # type: ignore[arg-type]
 
 
 def test_accepts_card_numbers_with_and_without_separators() -> None:

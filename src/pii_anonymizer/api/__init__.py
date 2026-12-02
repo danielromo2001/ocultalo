@@ -8,9 +8,14 @@ de terceros.
 
 from __future__ import annotations
 
+from pii_anonymizer._internal.application.ports import PiiAnonymizer
 from pii_anonymizer._internal.domain.exceptions import (
     AnonymizerError,
     InvalidRuleError,
+    InvalidTextMatchError,
+    KeyCollisionError,
+    RecursiveStructureError,
+    UnsupportedValueError,
 )
 from pii_anonymizer._internal.domain.models import (
     AnonymizationRule,
@@ -22,7 +27,6 @@ from pii_anonymizer._internal.domain.ports import (
     SaltProvider,
     SensitivePatternDetector,
 )
-from pii_anonymizer._internal.application.ports import PiiAnonymizer
 from pii_anonymizer.api.builder import AnonymizerBuilder
 
 __all__ = [
@@ -31,9 +35,13 @@ __all__ = [
     "AnonymizationRule",
     "ComplianceReport",
     "InvalidRuleError",
+    "InvalidTextMatchError",
+    "KeyCollisionError",
     "MaskingStrategy",
     "PiiAnonymizer",
+    "RecursiveStructureError",
     "SaltProvider",
     "SensitivePatternDetector",
     "TextMatch",
+    "UnsupportedValueError",
 ]

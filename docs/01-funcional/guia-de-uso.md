@@ -80,7 +80,7 @@ assert result is not payload        # la raíz es nueva
 assert result["customer"] is not payload["customer"]
 ```
 
-El recorrido construye diccionarios y listas nuevos. Los objetos de valor inmutables (cadenas, números) se reutilizan sin riesgo.
+El recorrido construye diccionarios, listas, tuplas y conjuntos nuevos. Los objetos de valor inmutables (cadenas, números) se reutilizan sin riesgo.
 
 ### 2.3 Comparación de campos sin distinguir mayúsculas
 
@@ -98,13 +98,14 @@ print(anonymizer.anonymize_map({
 
 | Valor de un campo sensible | Resultado |
 | --- | --- |
-| `"texto"` | Se pasa a la estrategia de la regla. |
-| `123` / `3.14` | Se convierte a texto y se enmascara; se retorna la cadena. |
+| `"texto"` | Se pasa a la estrategia de la regla; si la regla tiene detector, primero se aplican sus coincidencias. |
+| `123` / `3.14` / `Decimal` / `UUID` | Se convierte a texto y se enmascara; se retorna la cadena. |
 | `None` | Se conserva como `None`. |
 | `True` / `False` | Se conserva el booleano. |
-| `dict` / `list` | Se recorre como contenedor; la regla de campo no se aplica al contenedor. |
+| `dict` / `list` / `tuple` / `set` | Se recorre como contenedor y la regla de campo se hereda a las hojas descendientes. |
+| Otro tipo | Lanza `UnsupportedValueError` (fallo cerrado). |
 
-Un campo no sensible conserva su tipo original. Las listas se recorren completas, incluidas listas de diccionarios.
+Un campo no sensible conserva su tipo original. Los contenedores se recorren completos, incluidos los anidados dentro de listas, tuplas o conjuntos. Las claves textuales de los diccionarios se sanitizan con los detectores activos; si dos claves colisionan, se lanza `KeyCollisionError`.
 
 ### 2.5 Uso de un *salt* determinista
 
@@ -150,7 +151,7 @@ Características:
 
 - Se aplican todas las reglas con detector, no las reglas que solo declaran `field_names`.
 - Varias coincidencias en la misma cadena se resuelven de derecha a izquierda.
-- Si hay solapamiento, gana la coincidencia que inicia primero y, a igual inicio, la más larga.
+- Si dos coincidencias se solapan o se tocan, se fusionan en una única región. Si comparten regla y categoría, se aplica la estrategia de la coincidencia que inicia primero (a igual inicio, la más larga); si mezclan reglas o categorías, se aplica una máscara total (`*`) para no conservar fragmentos de otra detección. Es una política conservadora que evita dejar PII entre dos coincidencias parciales.
 - Un texto vacío retorna `""`; un texto sin PII retorna el mismo contenido.
 
 Ejemplos adicionales:
@@ -333,8 +334,8 @@ except AnonymizerError:
 
 ### 6.3 `ValueError` y `TypeError`
 
-- `ValueError`: parámetros inválidos de las fábricas, por ejemplo `visible_prefix=-1`, `mask_char="**"`, `prefix_length=0` o un `with_salt_provider(None)`.
-- `TypeError`: `anonymize_map` o `audit_compliance` reciben algo distinto de un `dict`.
+- `ValueError`: parámetros inválidos de las fábricas, por ejemplo `visible_prefix=-1`, `mask_char="**"`, `prefix_length=0` o un `with_salt_provider(None)`. También es la base de `RecursiveStructureError` y `KeyCollisionError`.
+- `TypeError`: `anonymize_map` o `audit_compliance` reciben algo distinto de un `dict`. También es la base de `UnsupportedValueError`.
 
 ```python
 try:
@@ -348,6 +349,10 @@ except TypeError:
 | Excepción | Origen | Ejemplo |
 | --- | --- | --- |
 | `InvalidRuleError` | Invariantes de `AnonymizationRule` / `register_rule` | `rule_id` vacío, estrategia nula, sin criterios. |
+| `InvalidTextMatchError` | Invariantes de `TextMatch` | Rango negativo o categoría vacía. |
+| `UnsupportedValueError` | Campo sensible con tipo no soportado | Un `dict` bajo una regla sin herencia aplicable. |
+| `RecursiveStructureError` | Ciclo o profundidad excesiva | Una lista que se contiene a sí misma. |
+| `KeyCollisionError` | Claves que colisionan tras sanitizarse | Dos claves distintas que producen la misma máscara. |
 | `AnonymizerError` | Base de errores de dominio | Captura genérica. |
 | `ValueError` | Configuración de adaptadores | Máscara inválida, longitudes negativas. |
 | `TypeError` | Contrato de entrada | `anonymize_map("texto")`. |

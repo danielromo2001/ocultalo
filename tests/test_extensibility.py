@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from pii_anonymizer.api import (
     AnonymizationRule,
     AnonymizerBuilder,
+    InvalidTextMatchError,
     MaskingStrategy,
     SaltProvider,
     SensitivePatternDetector,
@@ -96,11 +99,47 @@ class BrokenBoundsDetector(SensitivePatternDetector):
         return "BROKEN"
 
     def detect(self, text: str) -> list[TextMatch]:
-        """Retorna coincidencias inválidas a propósito."""
+        """Retorna una coincidencia fuera del texto a propósito."""
+        return [TextMatch("BROKEN", 0, 100, "yy")]
+
+
+class MultiWindowDetector(SensitivePatternDetector):
+    """Detector de prueba que reporta varias ventanas fijas."""
+
+    def __init__(self, category: str, windows: tuple[tuple[int, int], ...]) -> None:
+        self._category = category
+        self._windows = windows
+
+    @property
+    def category(self) -> str:
+        """Categoría configurada."""
+        return self._category
+
+    def detect(self, text: str) -> list[TextMatch]:
+        """Retorna las ventanas que caben en el texto."""
         return [
-            TextMatch("BROKEN", -1, 2, "xx"),
-            TextMatch("BROKEN", 100, 200, "yy"),
+            TextMatch(
+                self._category,
+                start,
+                end,
+                text[start:end],
+            )
+            for start, end in self._windows
+            if end <= len(text)
         ]
+
+
+class NonMatchDetector(SensitivePatternDetector):
+    """Detector que viola el contrato y no devuelve ``TextMatch``."""
+
+    @property
+    def category(self) -> str:
+        """Categoría de la extensión defectuosa."""
+        return "INVALID"
+
+    def detect(self, text: str) -> list[TextMatch]:
+        """Retorna un objeto que no cumple el contrato."""
+        return [object()]  # type: ignore[list-item]
 
 
 def test_custom_strategy_and_detector_are_registered_through_public_api() -> None:
@@ -183,7 +222,39 @@ def test_registering_extension_after_build_affects_both_entry_points() -> None:
     )
 
 
-def test_overlapping_matches_keep_the_first_and_longest_window() -> None:
+def test_same_rule_overlap_uses_the_representative_strategy() -> None:
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "multi",
+                RedactionTagStrategy("[A]"),
+                detector=MultiWindowDetector("MULTI", ((0, 2), (1, 4))),
+            )
+        )
+        .build()
+    )
+
+    assert anonymizer.anonymize_text("abcd") == "[A]"
+
+
+def test_touching_matches_are_merged_into_a_covering_region() -> None:
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "multi",
+                RedactionTagStrategy("[A]"),
+                detector=MultiWindowDetector("MULTI", ((0, 2), (2, 4))),
+            )
+        )
+        .build()
+    )
+
+    assert anonymizer.anonymize_text("abcd") == "[A]"
+
+
+def test_overlapping_matches_from_different_rules_are_fully_masked() -> None:
     anonymizer = (
         AnonymizerBuilder()
         .add_rule(
@@ -203,10 +274,53 @@ def test_overlapping_matches_keep_the_first_and_longest_window() -> None:
         .build()
     )
 
-    assert anonymizer.anonymize_text("abc") == "[A]c"
+    result = anonymizer.anonymize_text("abc")
+
+    assert result == "***"
+    assert "[A]" not in result
+    assert "[B]" not in result
 
 
-def test_out_of_bounds_matches_from_third_party_detector_are_ignored() -> None:
+def test_partial_overlap_does_not_leave_the_second_match_visible() -> None:
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "first",
+                RedactionTagStrategy("[A]"),
+                detector=FixedWindowDetector("FIRST", 0, 2),
+            )
+        )
+        .add_rule(
+            AnonymizationRule(
+                "second",
+                RedactionTagStrategy("[B]"),
+                detector=FixedWindowDetector("SECOND", 1, 4),
+            )
+        )
+        .build()
+    )
+
+    result = anonymizer.anonymize_text("abcd")
+
+    assert result == "****"
+    assert "cd" not in result
+
+
+def test_cross_category_overlap_masks_every_category() -> None:
+    anonymizer = AnonymizerBuilder().with_default_rules().build()
+    text = "a@4111111111111111.com"
+
+    result = anonymizer.anonymize_text(text)
+
+    assert result == "*" * len(text)
+    assert "4111111111111111" not in result
+    report = anonymizer.audit_compliance({"note": text})
+    assert report.detected_categories == {"EMAIL": 1, "CREDIT_CARD": 1}
+    assert report.applied_rule_ids == ("email", "credit_card")
+
+
+def test_out_of_bounds_matches_from_third_party_detector_fail_closed() -> None:
     anonymizer = (
         AnonymizerBuilder()
         .add_rule(
@@ -219,4 +333,38 @@ def test_out_of_bounds_matches_from_third_party_detector_are_ignored() -> None:
         .build()
     )
 
-    assert anonymizer.anonymize_text("abc") == "abc"
+    with pytest.raises(InvalidTextMatchError):
+        anonymizer.anonymize_text("abc")
+
+
+def test_non_text_match_detector_output_fails_closed() -> None:
+    anonymizer = (
+        AnonymizerBuilder()
+        .add_rule(
+            AnonymizationRule(
+                "invalid",
+                RedactionTagStrategy(),
+                detector=NonMatchDetector(),
+            )
+        )
+        .build()
+    )
+
+    with pytest.raises(InvalidTextMatchError):
+        anonymizer.anonymize_text("abc")
+
+
+def test_many_detectors_do_not_exhaust_recursion() -> None:
+    builder = AnonymizerBuilder()
+    for index in range(1200):
+        builder.add_rule(
+            AnonymizationRule(
+                f"rule-{index}",
+                RedactionTagStrategy(),
+                detector=FixedWindowDetector(f"CATEGORY-{index}", 0, 3),
+            )
+        )
+
+    anonymizer = builder.build()
+
+    assert anonymizer.anonymize_text("abc") == "***"

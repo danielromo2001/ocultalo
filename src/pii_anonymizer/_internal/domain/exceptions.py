@@ -21,3 +21,23 @@ class InvalidRuleError(AnonymizerError):
     enmascaramiento nula o la ausencia simultánea de ``field_names`` y
     ``detector``.
     """
+
+
+class InvalidTextMatchError(AnonymizerError, ValueError):
+    """Se lanza cuando un :class:`TextMatch` tiene rangos o categoría inválidos."""
+
+
+class UnsupportedValueError(AnonymizerError, TypeError):
+    """Se lanza cuando un campo sensible contiene un tipo no soportado.
+
+    La librería falla cerrada: es preferible rechazar la operación a devolver
+    un valor potencialmente sensible sin transformar.
+    """
+
+
+class RecursiveStructureError(AnonymizerError, ValueError):
+    """Se lanza ante ciclos o una profundidad de anidamiento excesiva."""
+
+
+class KeyCollisionError(AnonymizerError, ValueError):
+    """Se lanza cuando dos claves distintas colisionan tras sanitizarse."""

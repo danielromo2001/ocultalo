@@ -6,7 +6,7 @@ OCULTALO es una **librería Python 3.11+** que sanitiza textos y estructuras ani
 
 - **Distribución:** `ocultalo`
 - **Importación:** `pii_anonymizer` (se mantiene por compatibilidad con la serie 1.x)
-- **Versión actual:** `1.1.0`
+- **Versión actual:** `1.2.0`
 - **PyPI:** <https://pypi.org/project/ocultalo/>
 - **Dependencias de ejecución:** ninguna; solo biblioteca estándar
 - **Documentación navegable:** <https://danielromo2001.github.io/ocultalo/>
@@ -203,10 +203,14 @@ La instancia está pensada para **lecturas concurrentes**: `anonymize_map`, `ano
 
 ### 5.4 Formatos soportados
 
-- `dict` y `list` anidados se recorren y se copian.
-- Los valores escalares `str`, `int` y `float` pueden enmascararse cuando su campo coincide con una regla.
+- `dict`, `list`, `tuple` y `set` anidados se recorren y se copian preservando el tipo de contenedor.
+- Los valores escalares `str`, `int`, `float`, `Decimal` y `UUID` pueden enmascararse cuando su campo coincide con una regla.
 - `None` y `bool` se preservan.
-- Otros objetos (por ejemplo, `tuple`, `set` o instancias de clases) se tratan como escalares y se devuelven sin transformar; conviértalos a `dict`/`list` si necesitan inspección.
+- Las reglas de campo se heredan en contenedores anidados: si `customer` coincide con una regla y contiene un `dict`, la regla se aplica a las hojas descendientes.
+- Las claves textuales de los diccionarios se sanitizan con los detectores activos. Si dos claves colisionan tras la sanitización, se lanza `KeyCollisionError`.
+- Un campo sensible con un tipo no soportado lanza `UnsupportedValueError`. La librería falla cerrada y nunca devuelve sin transformar un valor que debería enmascarar.
+- Los ciclos y el anidamiento superior a 100 niveles lanzan `RecursiveStructureError`.
+- Otros objetos se tratan como escalares; conviértalos a un contenedor soportado si necesitan inspección.
 
 ## 6. API pública
 
@@ -224,6 +228,10 @@ La superficie pública se declara con `__all__` en `pii_anonymizer/api/__init__.
 | `ComplianceReport` | Objeto de valor | Reporte agregado de auditoría. |
 | `AnonymizerError` | Excepción base | Captura errores controlados del componente. |
 | `InvalidRuleError` | Excepción | Regla inválida. |
+| `InvalidTextMatchError` | Excepción | Coincidencia con rangos o categoría inválidos. |
+| `UnsupportedValueError` | Excepción | Campo sensible con un tipo no soportado. |
+| `RecursiveStructureError` | Excepción | Ciclo de contenedores o profundidad excesiva. |
+| `KeyCollisionError` | Excepción | Dos claves colisionan tras sanitizarse. |
 
 ### Reglas por defecto
 
@@ -315,8 +323,8 @@ ocultalo/
 │       │   └── builder.py
 │       └── _internal/                   # Implementación privada
 │           ├── domain/                  # Modelos, excepciones y puertos
-│           ├── application/             # Casos de uso, fachada y DetectorChain
-│           └── infrastructure/          # Repositorio, Composite, estrategias y detectores
+│           ├── application/             # Casos de uso, fachada, RuleIndex y procesamiento de texto
+│           └── infrastructure/          # Repositorio, Composite, contextos, estrategias y detectores
 ├── tests/
 ├── examples/demo_cli.py
 └── docs/
@@ -326,9 +334,11 @@ ocultalo/
 | --- | --- | --- |
 | **Builder** | `AnonymizerBuilder` | Construcción fluida y *composition root*. |
 | **Facade** | `DefaultPiiAnonymizer` | Punto único que delega en los casos de uso. |
-| **Composite** | `DataNode`, `DictNode`, `ListNode`, `ScalarNode` | Recorrido uniforme de estructuras anidadas. |
+| **Composite** | `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode`, `NodeRegistry` | Recorrido uniforme y extensible de estructuras anidadas. |
 | **Strategy** | `MaskingStrategy`, `PartialMaskStrategy`, `HashMaskStrategy` | Intercambio de algoritmos de enmascaramiento. |
-| **Chain of Responsibility** | `DetectorChain`, `_DetectorHandler` | Encadenamiento de detectores y resolución de solapamientos. |
+| **Chain of Responsibility** | `DetectorChain`, `_DetectorHandler` | Encadenamiento de detectores; la cadena solo detecta. |
+| **Template Method / Session** | `TextProcessingSession`, `TextSanitizer` | Resolución de solapamientos y reemplazo de derecha a izquierda. |
+| **Strategy contextual** | `MaskingTraversalContext`, `AuditingTraversalContext` | Enmascarar o solo inspeccionar reutilizando el mismo Composite. |
 | **Ports & Adapters** | `PiiAnonymizer`, `RuleRepository`, `StructureTraverser`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` | Inversión de dependencias y sustitución de infraestructura. |
 | **Value Objects** | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AppliedMask` | Datos inmutables y validados. |
 
@@ -352,10 +362,14 @@ El diagrama de clases UML y los diagramas de secuencia están en [Diagramas UML]
 OCULTALO reduce la exposición de PII en el procesamiento, pero no sustituye una política de privacidad, un sistema de gestión de secretos ni controles perimetrales.
 
 - **Detección por patrones:** los detectores incluidos usan expresiones regulares para correo y tarjeta. No son modelos de lenguaje ni NER; pueden producir falsos positivos y falsos negativos. Para dominios regulados, valide y amplíe los detectores.
+- **Solapamientos:** si dos coincidencias se solapan o se tocan, se fusionan en una única región. Si pertenecen a la misma regla y categoría, se aplica la estrategia de la coincidencia representativa; si mezclan reglas o categorías, se aplica una máscara total (`*`) a toda la región para no conservar fragmentos de la otra detección. Es una política conservadora: puede enmascarar más texto del estrictamente detectado, pero no deja PII enterrada en el valor visible de otra máscara.
+- **Rangos de detector:** un detector debe devolver `TextMatch` con `0 <= start < end <= len(texto)`. Un rango fuera del texto o un objeto distinto de `TextMatch` lanza `InvalidTextMatchError`; no se ignora silenciosamente.
+- **Claves de diccionario:** las claves textuales también se sanitizan con los detectores activos. Una colisión de claves lanza `KeyCollisionError` para evitar sobrescrituras silenciosas.
+- **Fallo cerrado:** un campo sensible con un tipo no soportado lanza `UnsupportedValueError`; los ciclos y la profundidad excesiva lanzan `RecursiveStructureError`. Prefiera el error a una salida silenciosamente insegura.
 - **Máscaras parciales:** conservan extremos para mantener legibilidad operativa. No use una máscara parcial como único control para datos de altísima sensibilidad.
 - **Hash irreversible, no cifrado:** `HashMaskStrategy` aplica SHA-256 con *salt*. Un espacio de valores pequeño puede atacarse por fuerza bruta si el *salt* se filtra. Proteja el `SaltProvider`.
 - **Salt aleatorio por valor:** el proveedor por defecto genera un *salt* nuevo en cada llamada, por lo que el mismo valor produce hashes distintos. Si necesita correlación determinista, inyecte un proveedor fijo y asuma el trade-off de seguridad.
-- **Auditoría sin PII:** `ComplianceReport` contiene conteos, categorías e identificadores de reglas; no incluye valores originales ni la copia sanitizada. Aun así, no registre el payload original junto al reporte.
+- **Auditoría sin PII:** `ComplianceReport` contiene conteos, categorías e identificadores de reglas; no incluye valores originales ni la copia sanitizada. La auditoría no ejecuta estrategias de enmascaramiento. Aun así, no registre el payload original junto al reporte.
 - **Tipos:** al enmascarar un campo numérico con una regla, el resultado es un `str` (por ejemplo, el hash de un documento de identidad). Si su consumidor espera un número, adapte el contrato.
 - **Memoria:** la estructura completa se copia en memoria. Para payloads muy grandes, fragmente la entrada y monitoree el consumo.
 - **Sin persistencia:** las reglas viven en la instancia y desaparecen al terminar el proceso. Si necesita reglas compartidas, constrúyalas desde configuración en el arranque.
@@ -371,14 +385,18 @@ python examples/demo_cli.py
 
 La suite cubre:
 
-- Diccionarios simples, anidados a tres o más niveles y listas de diccionarios.
+- Diccionarios simples, anidados a tres o más niveles, listas, tuplas y conjuntos.
 - No mutación de la entrada y manejo de `None`, booleanos y primitivos.
-- Múltiples correos y tarjetas en una misma línea de log.
-- Conteos del reporte y ausencia estricta de PII en el mismo.
+- Herencia de reglas de campo en contenedores anidados.
+- Sanitización de claves de diccionario y detección de colisiones.
+- Ciclos, profundidad excesiva y tipos no soportados en campos sensibles.
+- Múltiples correos y tarjetas en una misma línea de log, incluyendo solapamientos.
+- Conteos del reporte, inmutabilidad y ausencia estricta de PII en el mismo.
+- Auditoría que no ejecuta estrategias de enmascaramiento.
 - Registro dinámico, reemplazo y validación de reglas.
-- Extensibilidad con estrategias y detectores definidos solo con la API pública.
+- Extensibilidad con estrategias y detectores definidos solo con la API pública, incluida una cadena de 1.200 detectores.
 
-Estado actual: **49 pruebas aprobadas** y **97,70 % de cobertura** (medición de 1.0.0; 1.1.0 no modifica el código de la librería). La configuración exige un mínimo de 85 % (`fail_under = 85`).
+Estado actual: **78 pruebas aprobadas** y **98,63 % de cobertura** (medición de 1.2.0 con Python 3.14.5). La configuración exige un mínimo de 85 % (`fail_under = 85`). `ruff` y `mypy` se ejecutan en CI sobre Python 3.11–3.14.
 
 ## 10. Documentación
 
@@ -424,6 +442,7 @@ El sitio se publica automáticamente en GitHub Pages mediante `.github/workflows
 | --- | --- | --- | --- |
 | 1.0.0 | `pii-anonymizer` | `pii_anonymizer` | Versión inicial. |
 | 1.1.0 | `ocultalo` | `pii_anonymizer` | Renombrado de marca y distribución; API de importación estable. |
+| 1.2.0 | `ocultalo` | `pii_anonymizer` | Unión de solapamientos, contenedores y claves, auditoría pura, fallo cerrado y CI de calidad. |
 
 Para migrar desde 1.0.0:
 

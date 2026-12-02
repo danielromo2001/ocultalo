@@ -7,17 +7,19 @@ Este documento mapea los principios de diseño a las clases reales del component
 | Principio | Clase(s) / artefacto(s) | Capa | Evidencia y justificación |
 | --- | --- | --- | --- |
 | **S** — Single Responsibility | `AnonymizeMapUseCase`, `AnonymizeTextUseCase`, `RegisterRuleUseCase`, `AuditComplianceUseCase` | `application` | Cada caso de uso ejecuta una sola operación y delega el resto. `AnonymizeMapUseCase` solo obtiene reglas y llama al recorredor; no enmascara ni audita. |
-| **S** — Single Responsibility | `InMemoryRuleRepository`, `CompositeStructureTraverser`, `DetectorChain` | `infrastructure` / `application` | Persistencia, recorrido y detección/reemplazo son responsabilidades separadas. `DetectorChain` no conoce diccionarios; el recorredor no conoce regex. |
+| **S** — Single Responsibility | `InMemoryRuleRepository`, `CompositeStructureTraverser`, `DetectorChain`, `TextProcessingSession` | `infrastructure` / `application` | Persistencia, recorrido, detección y reemplazo son responsabilidades separadas. `DetectorChain` solo recolecta coincidencias; `TextProcessingSession` resuelve la unión de solapamientos y aplica estrategias. |
+| **S** — Single Responsibility | `MaskingTraversalContext`, `AuditingTraversalContext` | `infrastructure` | El recorrido se reutiliza, pero cada contexto decide si transforma o solo inspecciona. La auditoría no invoca `MaskingStrategy.mask`. |
 | **S** — Single Responsibility | `PartialMaskStrategy`, `HashMaskStrategy`, `EmailDetector`, `CreditCardDetector` | `infrastructure` | Cada adaptador tiene una única transformación o un único patrón. Cambiar el formato de hash no afecta al detector de correo. |
 | **S** — Single Responsibility (excepción documentada) | `AnonymizerBuilder` | `api` | Concentra el *wiring* y las fábricas por ser el Composition Root. Es una concesión deliberada: centraliza el conocimiento de todas las capas en un único punto. |
 | **O** — Open/Closed | `MaskingStrategy`, `SensitivePatternDetector`, `AnonymizerBuilder.add_rule` | `domain` / `api` | Se agregan estrategias y detectores nuevos sin modificar casos de uso ni recorredor. `tests/test_extensibility.py` lo demuestra con `RedactionTagStrategy` y `ColombianCedulaDetector`. |
+| **O** — Open/Closed | `NodeRegistry` | `infrastructure` | El recorrido no tiene un `if` por tipo de contenedor: las fábricas de nodos se registran y se evalúan en orden inverso, de modo que una extensión puede sustituir el comportamiento por defecto. |
 | **O** — Open/Closed | `DetectorChain` | `application` | La cadena recorre cualquier colección de reglas con detector; no tiene un `if` por categoría. Un detector nuevo se enlaza por configuración. |
 | **O** — Open/Closed | `_DetectorHandler` | `application` | Cada eslabón encapsula un detector y delega al siguiente; agregar un eslabón no altera los existentes. |
 | **L** — Liskov Substitution | `PartialMaskStrategy` y `HashMaskStrategy` | `infrastructure` | Ambos cumplen `mask(str) -> str`, aceptan cadenas vacías y no lanzan excepciones no declaradas. Cualquiera puede sustituir al otro en una regla. |
-| **L** — Liskov Substitution | `EmailDetector`, `CreditCardDetector` y detectores de terceros | `infrastructure` / extensión | Cumplen `category` y `detect(text) -> list[TextMatch]`. `DetectorChain` los trata de forma uniforme y descarta rangos inválidos de forma defensiva. |
+| **L** — Liskov Substitution | `EmailDetector`, `CreditCardDetector` y detectores de terceros | `infrastructure` / extensión | Cumplen `category` y `detect(text) -> list[TextMatch]`. `DetectorChain` los trata de forma uniforme y `TextProcessingSession` rechaza con `InvalidTextMatchError` los rangos fuera del texto o los objetos que no son `TextMatch`. |
 | **L** — Liskov Substitution | `FixedSaltProviderStub`, `ConstantSaltProvider` | `tests` / extensión | Sustituyen a `RandomSaltProvider` sin que `HashMaskStrategy` cambie; `get_salt()` siempre retorna `str`. |
 | **I** — Interface Segregation | `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` | `domain` | Tres contratos pequeños en lugar de una interfaz monolítica. Un detector no necesita saber enmascarar y una estrategia no necesita detectar. |
-| **I** — Interface Segregation | `RuleRepository` y `StructureTraverser` | `application` | Persistencia y recorrido se segregaron. `AnonymizeTextUseCase` solo usa `RuleRepository`; no se ve obligado a depender del recorredor. |
+| **I** — Interface Segregation | `RuleRepository` y `StructureTraverser` | `application` | Persistencia y recorrido se segregaron. `AnonymizeTextUseCase` solo usa `RuleRepository`; no se ve obligado a depender del recorredor. `RuleRepository` ya no expone búsquedas de dominio: esa responsabilidad vive en `RuleIndex`. |
 | **I** — Interface Segregation | `PiiAnonymizer` | `application` | El puerto primario expone exactamente las cuatro operaciones esenciales, sin filtrar detalles de implementación. |
 | **D** — Dependency Inversion | `AnonymizationRule.strategy`, `AnonymizationRule.detector`, `HashMaskStrategy._salt_provider` | `domain` | Las políticas de alto nivel dependen de abstracciones. `HashMaskStrategy` recibe `SaltProvider`; no instancia `secrets` directamente (eso lo hace el adaptador concreto). |
 | **D** — Dependency Inversion | `AnonymizeMapUseCase`, `AuditComplianceUseCase` | `application` | Reciben `RuleRepository` y `StructureTraverser` por constructor. No importan `InMemoryRuleRepository` ni `CompositeStructureTraverser`. |
@@ -39,14 +41,15 @@ Python no verifica tipos en tiempo de ejecución, por lo que la conformidad LSP 
 | --- | --- | --- | --- |
 | **Facade / Controller** | `DefaultPiiAnonymizer` | `application` | Ofrece una interfaz única y delega en el caso de uso correcto. No contiene lógica de negocio ni conoce adaptadores concretos. Actúa como punto de entrada del puerto primario. |
 | **Creator** | `AnonymizerBuilder` | `api` | Crea `InMemoryRuleRepository`, `CompositeStructureTraverser`, los cuatro casos de uso, `DefaultPiiAnonymizer` y las estrategias/detectores. Tiene la información de configuración y el ciclo de vida del grafo. |
-| **Creator** | `CompositeStructureTraverser` / `DictNode` | `infrastructure` | El recorredor crea `TraversalContext` porque lo posee durante la invocación. `DictNode` crea nodos hijos (`DictNode`, `ListNode`, `ScalarNode`) porque conoce la forma del valor y su ciclo de vida. |
-| **Creator** | `AnonymizeTextUseCase` | `application` | Crea `DetectorChain` a partir de las reglas con detector, que son su dato de inicialización inmediato. |
-| **Polymorphism** | `MaskingStrategy`, `SensitivePatternDetector` | `domain` | El comportamiento varía por subtipo y se invoca mediante la abstracción. No hay condicionales por categoría ni por tipo de estrategia en los casos de uso. |
-| **Polymorphism** | `DataNode`, `DictNode`, `ListNode`, `ScalarNode` | `infrastructure` | `process(context)` se despacha polimórficamente según el nodo; el recorredor no inspecciona tipos con `if/elif` a nivel de recorrido. |
-| **Information Expert** | `InMemoryRuleRepository` | `infrastructure` | Es quien conoce el índice de reglas y su orden; por eso implementa `find_by_field` y `get_detector_rules`. |
+| **Creator** | `CompositeStructureTraverser` / `DictNode` | `infrastructure` | El recorredor crea el contexto de recorrido porque lo posee durante la invocación. `DictNode`, `ListNode`, `TupleNode` y `SetNode` crean nodos hijos a través de `NodeRegistry`, que conoce la forma del valor y su ciclo de vida. |
+| **Creator** | `TextSanitizer` | `application` | Crea una `TextProcessingSession` por operación a partir de las reglas vigentes; la sesión encapsula la cadena de detectores y la política de reemplazo. |
+| **Polymorphism** | `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode` | `infrastructure` | `process(context)` se despacha polimórficamente según el nodo; el recorredor no inspecciona tipos con `if/elif` a nivel de recorrido. |
+| **Polymorphism** | `TraversalContext`, `MaskingTraversalContext`, `AuditingTraversalContext` | `infrastructure` | El mismo Composite produce una copia sanitizada o un reporte según el contexto, sin duplicar el algoritmo de recorrido. |
+| **Information Expert** | `RuleIndex` | `application` | Es el experto en normalizar nombres de campo y resolver la precedencia de reglas; concentra una única definición de `casefold` y del orden de detectores. |
+| **Information Expert** | `InMemoryRuleRepository` | `infrastructure` | Es el experto en almacenar y reemplazar reglas por `rule_id`; ya no implementa búsquedas de dominio. |
 | **Information Expert** | `TraversalContext` | `infrastructure` | Es el experto en los conteos de la invocación: acumula campos, categorías y reglas aplicadas sin estado global. |
 | **Information Expert** | `HashMaskStrategy` | `infrastructure` | Es el experto en la transformación hash y en el uso del `SaltProvider`; nadie más necesita conocer el algoritmo. |
-| **Information Expert** | `DetectorChain` | `application` | Es el experto en resolver coincidencias, solapamientos y reemplazos de derecha a izquierda. |
+| **Information Expert** | `TextProcessingSession` | `application` | Es el experto en resolver la unión de intervalos solapados y en aplicar los reemplazos de derecha a izquierda. |
 | **Information Expert** | `AnonymizationRule` | `domain` | Es el experto en sus propias invariantes; las valida en `__post_init__` en lugar de dispersar validaciones. |
 | **Low Coupling** | Casos de uso y puertos | `application` | Los casos de uso dependen de `RuleRepository` y `StructureTraverser`, no de implementaciones. Cambiar el recorrido o la persistencia no requiere editarlos. |
 | **Low Coupling** | `DetectorChain` y eslabones | `application` | La cadena solo conoce `SensitivePatternDetector` y `MaskingStrategy`; no conoce el origen de las reglas ni la estructura de datos. |
@@ -70,10 +73,16 @@ Python no verifica tipos en tiempo de ejecución, por lo que la conformidad LSP 
 | SRP de casos de uso | `tests/test_anonymize_map.py`, `tests/test_anonymize_text.py`, `tests/test_compliance_audit.py` |
 | Information Expert / Composite | `tests/test_anonymize_map.py`, `tests/test_compliance_audit.py` |
 | Low Coupling / Facade | Toda la suite usa solo `pii_anonymizer.api` |
+| Unión de solapamientos | `tests/test_extensibility.py` |
+| Auditoría sin estrategias | `tests/test_compliance_audit.py` |
+| Herencia de reglas y contenedores | `tests/test_anonymize_map.py` |
+| Claves sanitizadas y colisiones | `tests/test_anonymize_map.py` |
+| Ciclos y profundidad | `tests/test_anonymize_map.py` |
 
 ## 4. Balance de diseño
 
 - **Fortaleza:** el núcleo está protegido por interfaces pequeñas y los adaptadores son reemplazables.
 - **Concesión:** `AnonymizerBuilder` concentra el conocimiento de todas las capas; se acepta porque es el Composition Root y no participa en el flujo de negocio.
 - **Concesión:** `_DetectorHandler` es una clase privada con estado de enlace mutable durante la construcción; después de construir la cadena no se modifica.
-- **Riesgo controlado:** el orden de las reglas con detector influye en solapamientos. Está documentado y se prueba con ventanas superpuestas.
+- **Riesgo controlado:** las coincidencias que se solapan o se tocan se fusionan en una única región. Un clúster homogéneo usa la estrategia representativa; uno que mezcla reglas o categorías usa una máscara total para evitar que el valor visible de una estrategia conserve PII de otra. La decisión está documentada en ADR-004.
+- **Riesgo residual:** la prioridad explícita por regla sigue sin existir; el desempate es por inicio, longitud y `rule_id`.

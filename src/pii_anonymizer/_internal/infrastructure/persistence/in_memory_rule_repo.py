@@ -25,24 +25,3 @@ class InMemoryRuleRepository(RuleRepository):
     def get_all(self) -> list[AnonymizationRule]:
         """Retorna una copia de la lista de reglas en orden de registro."""
         return list(self._rules.values())
-
-    def find_by_field(self, field_name: str) -> AnonymizationRule | None:
-        """Busca la primera regla que declare ``field_name``.
-
-        La comparación ignora mayúsculas y espacios en los extremos.
-
-        Args:
-            field_name: Nombre de campo a buscar.
-
-        Returns:
-            La regla coincidente o ``None`` si no existe.
-        """
-        normalized = field_name.strip().casefold()
-        for rule in self._rules.values():
-            if any(name.casefold() == normalized for name in rule.field_names):
-                return rule
-        return None
-
-    def get_detector_rules(self) -> list[AnonymizationRule]:
-        """Retorna las reglas que poseen un detector de patrones."""
-        return [rule for rule in self._rules.values() if rule.detector is not None]

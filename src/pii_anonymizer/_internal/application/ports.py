@@ -74,14 +74,6 @@ class RuleRepository(ABC):
     def get_all(self) -> list[AnonymizationRule]:
         """Retorna todas las reglas en orden de registro."""
 
-    @abstractmethod
-    def find_by_field(self, field_name: str) -> AnonymizationRule | None:
-        """Busca la regla asociada a un nombre de campo (sin distinguir mayúsculas)."""
-
-    @abstractmethod
-    def get_detector_rules(self) -> list[AnonymizationRule]:
-        """Retorna únicamente las reglas que declaran un detector."""
-
 
 class StructureTraverser(ABC):
     """Puerto secundario para recorrer y sanitizar estructuras anidadas."""
@@ -100,4 +92,24 @@ class StructureTraverser(ABC):
 
         Returns:
             Tupla ``(copia_sanitizada, reporte)``.
+        """
+
+
+class ComplianceAuditor(ABC):
+    """Puerto secundario para auditar estructuras sin enmascararlas."""
+
+    @abstractmethod
+    def audit(
+        self,
+        data: dict[str, Any],
+        rules: list[AnonymizationRule],
+    ) -> ComplianceReport:
+        """Analiza ``data`` y retorna el reporte, sin invocar estrategias.
+
+        Args:
+            data: Estructura de entrada que no debe mutarse.
+            rules: Reglas activas que se usarán para contabilizar hallazgos.
+
+        Returns:
+            Reporte agregado sin valores PII.
         """

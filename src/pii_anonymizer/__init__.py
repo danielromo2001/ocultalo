@@ -15,14 +15,18 @@ from pii_anonymizer.api import (
     AnonymizerError,
     ComplianceReport,
     InvalidRuleError,
+    InvalidTextMatchError,
+    KeyCollisionError,
     MaskingStrategy,
     PiiAnonymizer,
+    RecursiveStructureError,
     SaltProvider,
     SensitivePatternDetector,
     TextMatch,
+    UnsupportedValueError,
 )
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     "AnonymizerBuilder",
@@ -30,9 +34,13 @@ __all__ = [
     "AnonymizationRule",
     "ComplianceReport",
     "InvalidRuleError",
+    "InvalidTextMatchError",
+    "KeyCollisionError",
     "MaskingStrategy",
     "PiiAnonymizer",
+    "RecursiveStructureError",
     "SaltProvider",
     "SensitivePatternDetector",
     "TextMatch",
+    "UnsupportedValueError",
 ]

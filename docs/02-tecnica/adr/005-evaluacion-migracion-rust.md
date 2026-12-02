@@ -25,14 +25,14 @@ contrato, el empaquetado y la integración con los consumidores?".
 | Métrica | Valor |
 | --- | --- |
 | Lenguaje | Python 3.11+ |
-| Archivos fuente | 30 |
-| Líneas en `src/` | 1.656 |
-| Líneas de pruebas | 885 |
-| Pruebas | 49 |
-| Cobertura | 97,70 % |
+| Archivos fuente | 34 |
+| Líneas en `src/` | 1.910 |
+| Líneas de pruebas | 979 |
+| Pruebas | 78 |
+| Cobertura | 98,63 % |
 | Dependencias de ejecución | 0 |
 | Persistencia / red | Ninguna; todo en memoria |
-| API pública | `PiiAnonymizer`, `AnonymizerBuilder`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider`, `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AnonymizerError`, `InvalidRuleError` |
+| API pública | `PiiAnonymizer`, `AnonymizerBuilder`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider`, `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AnonymizerError`, `InvalidRuleError`, `InvalidTextMatchError`, `UnsupportedValueError`, `RecursiveStructureError`, `KeyCollisionError` |
 
 El componente es pequeño, sin dependencias externas y con una arquitectura ya
 separada en `api`, `application`, `domain` e `infrastructure`. Es un candidato
@@ -55,7 +55,7 @@ probado y documentado.
 
 - **Ventajas:** rendimiento, memoria predecible, binario único, sin intérprete.
 - **Desventajas:** rompe la API Python; obliga a reescribir los consumidores o a
-  crear puentes FFI; hay que replicar 49 pruebas y la documentación; se pierde
+  crear puentes FFI; hay que replicar 78 pruebas y la documentación; se pierde
   la integración directa con el ecosistema Python; el equipo asume la curva de
   aprendizaje de Rust y el mantenimiento de dos ecosistemas.
 - **Coste estimado:** 4 a 8 semanas para alcanzar paridad funcional, más el
@@ -131,7 +131,7 @@ Python.
 1. **Medir primero.** Crear un *benchmark* con payloads representativos
    (diccionarios anidados, listas, textos con muchos correos y tarjetas) y
    registrar tiempo, memoria y CPU del componente Python actual.
-2. **Congelar el contrato.** Convertir las 49 pruebas en *golden tests* de
+2. **Congelar el contrato.** Convertir las 78 pruebas en *golden tests* de
    entrada/salida JSON, incluyendo errores, reglas por defecto, solapamientos y
    auditoría.
 3. **Crear el núcleo Rust.** Implementar `domain` (reglas, `TextMatch`,

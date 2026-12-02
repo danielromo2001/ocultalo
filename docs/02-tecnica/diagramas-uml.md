@@ -1,6 +1,6 @@
 # Diagramas UML de OCULTALO
 
-Los diagramas de este documento representan las clases, colaboraciones y flujos reales de **OCULTALO 1.1.0**. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer` para preservar la API de la serie 1.x.
+Los diagramas de este documento representan las clases, colaboraciones y flujos reales de **OCULTALO 1.2.0**. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer` para preservar la API de la serie 1.x.
 
 ## 1. Diagrama de clases editable
 
@@ -27,7 +27,7 @@ No es una figura combinada con la del componente: cada repositorio documenta su 
 
 ## 2. Diagrama de clases
 
-> Por legibilidad, el diagrama Mermaid usa `DetectorHandler` y `Candidate`. En el código y en el archivo `.drawio` son las clases internas `_DetectorHandler` y `_Candidate`.
+> Por legibilidad, el diagrama Mermaid usa `DetectorHandler` y `Candidate`. En el código son las clases internas `_DetectorHandler` y `_Candidate`.
 
 ```mermaid
 classDiagram
@@ -74,13 +74,11 @@ classDiagram
             <<interface>>
             +save(rule) None
             +get_all() list
-            +find_by_field(field_name) AnonymizationRule
-            +get_detector_rules() list
         }
 
         class StructureTraverser {
             <<interface>>
-            +traverse(data, rules) tuple
+            +traverse(data) tuple
         }
 
         class AnonymizeMapUseCase {
@@ -91,6 +89,7 @@ classDiagram
 
         class AnonymizeTextUseCase {
             -RuleRepository _rule_repository
+            -TextSanitizer _text_sanitizer
             +execute(raw_text) str
         }
 
@@ -101,16 +100,33 @@ classDiagram
 
         class AuditComplianceUseCase {
             -RuleRepository _rule_repository
-            -StructureTraverser _traverser
+            -StructureTraverser _auditor
             +execute(data) ComplianceReport
+        }
+
+        class RuleIndex {
+            +Mapping~str, AnonymizationRule~ field_rules
+            +tuple~AnonymizationRule~ detector_rules
+            +from_rules(rules)$ RuleIndex
+            +find_field_rule(field_name) AnonymizationRule
+        }
+
+        class TextSanitizer {
+            +mask(text, rules) str
+            +session(detector_rules) TextProcessingSession
+        }
+
+        class TextProcessingSession {
+            -DetectorChain _chain
+            +sanitize(text, rule_id) tuple
+            +inspect(text, rule_id) tuple
+            -_resolve(text, rule_id) list
         }
 
         class DetectorChain {
             <<service>>
             -DetectorHandler _head
-            +apply(text) str
-            +apply_detailed(text) tuple
-            -_resolve_overlaps(candidates, length)$ list
+            +detect(text) list
         }
 
         class DetectorHandler {
@@ -142,6 +158,7 @@ classDiagram
             +MaskingStrategy strategy
             +tuple~str~ field_names
             +SensitivePatternDetector detector
+            +tuple~str~ normalized_field_names
             +__post_init__() None
         }
 
@@ -150,6 +167,7 @@ classDiagram
             +int start
             +int end
             +str matched_text
+            +__post_init__() None
         }
 
         class ComplianceReport {
@@ -181,6 +199,18 @@ classDiagram
 
         class InvalidRuleError {
         }
+
+        class InvalidTextMatchError {
+        }
+
+        class UnsupportedValueError {
+        }
+
+        class RecursiveStructureError {
+        }
+
+        class KeyCollisionError {
+        }
     }
 
     namespace Infrastructure {
@@ -188,25 +218,49 @@ classDiagram
             -dict~str, AnonymizationRule~ _rules
             +save(rule) None
             +get_all() list
-            +find_by_field(field_name) AnonymizationRule
-            +get_detector_rules() list
         }
 
         class CompositeStructureTraverser {
-            +traverse(data, rules) tuple
+            -TextSanitizer _text_sanitizer
+            -NodeRegistry _registry
+            +traverse(data) tuple
+        }
+
+        class CompositeComplianceAuditor {
+            -TextSanitizer _text_sanitizer
+            -NodeRegistry _registry
+            +traverse(data) tuple
         }
 
         class TraversalContext {
-            +dict~str, AnonymizationRule~ field_rules
-            +tuple~AnonymizationRule~ detector_rules
+            <<abstract>>
+            +RuleIndex rule_index
             +int total_fields_scanned
             +int anonymized_fields_count
             +dict~str, int~ detected_categories
             +dict~str, None~ applied_rule_ids
-            -DetectorChain _detector_chain
             +find_field_rule(field_name) AnonymizationRule
-            +record_field_mask(rule) None
-            +apply_detectors(text) str
+            +create_node(value, field_rule) DataNode
+            +transform_key(key) object
+            +container(value) Iterator
+            +process_scalar(value, field_rule) object
+            +record_applied(applied) None
+            +build_report() ComplianceReport
+        }
+
+        class MaskingTraversalContext {
+            +transform_key(key) object
+            +process_scalar(value, field_rule) object
+        }
+
+        class AuditingTraversalContext {
+            +process_scalar(value, field_rule) object
+        }
+
+        class NodeRegistry {
+            -list _factories
+            +register(value_type, factory) NodeRegistry
+            +create(value, field_rule) DataNode
         }
 
         class DataNode {
@@ -222,6 +276,16 @@ classDiagram
         class ListNode {
             -list _data
             +process(context) list
+        }
+
+        class TupleNode {
+            -tuple _data
+            +process(context) tuple
+        }
+
+        class SetNode {
+            -set _data
+            +process(context) set
         }
 
         class ScalarNode {
@@ -265,6 +329,8 @@ classDiagram
     AnonymizerBuilder ..> DefaultPiiAnonymizer : «create»
     AnonymizerBuilder ..> InMemoryRuleRepository : «create»
     AnonymizerBuilder ..> CompositeStructureTraverser : «create»
+    AnonymizerBuilder ..> CompositeComplianceAuditor : «create»
+    AnonymizerBuilder ..> TextSanitizer : «create»
     AnonymizerBuilder ..> PartialMaskStrategy : «create»
     AnonymizerBuilder ..> HashMaskStrategy : «create»
     AnonymizerBuilder ..> RandomSaltProvider : «create»
@@ -287,46 +353,55 @@ classDiagram
     AnonymizeMapUseCase --> RuleRepository
     AnonymizeMapUseCase --> StructureTraverser
     AnonymizeTextUseCase --> RuleRepository
-    AnonymizeTextUseCase ..> DetectorChain : «create»
+    AnonymizeTextUseCase --> TextSanitizer
     RegisterRuleUseCase --> RuleRepository
     RegisterRuleUseCase ..> InvalidRuleError : valida
     AuditComplianceUseCase --> RuleRepository
     AuditComplianceUseCase --> StructureTraverser
     AuditComplianceUseCase ..> ComplianceReport : retorna
 
-    %% Cadena de responsabilidad
+    %% Índice y procesamiento de texto
+    RuleIndex --> AnonymizationRule : indexa
+    TextSanitizer ..> RuleIndex : recibe reglas
+    TextSanitizer ..> TextProcessingSession : «create»
+    TextProcessingSession --> DetectorChain : usa
+    TextProcessingSession --> MaskingStrategy : aplica
+    TextProcessingSession ..> AppliedMask : «create»
     DetectorChain *-- DetectorHandler : head
     DetectorHandler --> DetectorHandler : next
     DetectorHandler --> AnonymizationRule : usa
     DetectorHandler --> SensitivePatternDetector : usa
     DetectorChain ..> Candidate : «create»
-    DetectorChain ..> AppliedMask : «create»
-    DetectorChain ..> TextMatch : usa
-    DetectorChain ..> MaskingStrategy : aplica
 
-    %% Puertos y adaptadores
+    %% Puertos y adaptadores de recorrido
     InMemoryRuleRepository ..|> RuleRepository
     CompositeStructureTraverser ..|> StructureTraverser
-    CompositeStructureTraverser ..> TraversalContext : «create»
-    CompositeStructureTraverser ..> DictNode : «create»
-    CompositeStructureTraverser ..> ComplianceReport : retorna
-    TraversalContext --> DetectorChain : usa
-    TraversalContext --> AnonymizationRule : indexa
+    CompositeComplianceAuditor ..|> StructureTraverser
+    CompositeStructureTraverser ..> MaskingTraversalContext : «create»
+    CompositeComplianceAuditor ..> AuditingTraversalContext : «create»
+    CompositeStructureTraverser ..> NodeRegistry : usa
+    CompositeComplianceAuditor ..> NodeRegistry : usa
+    TraversalContext --> RuleIndex : usa
+    TraversalContext --> TextProcessingSession : usa
+    TraversalContext --> NodeRegistry : usa
     TraversalContext ..> AppliedMask : contabiliza
+    TraversalContext ..> ComplianceReport : «create»
+    MaskingTraversalContext --|> TraversalContext
+    AuditingTraversalContext --|> TraversalContext
+    NodeRegistry ..> DataNode : «create»
 
     %% Composite
     DataNode <|-- DictNode
     DataNode <|-- ListNode
+    DataNode <|-- TupleNode
+    DataNode <|-- SetNode
     DataNode <|-- ScalarNode
-    DataNode o-- DataNode : children 0..*
-    DictNode ..> ScalarNode : «create» si hay regla
-    DictNode ..> ListNode : «create» para listas
-    DictNode ..> DictNode : «create» para mapas
+    DictNode ..> DataNode : «create» por valor
     ListNode ..> DataNode : «create» por elemento
+    TupleNode ..> DataNode : «create» por elemento
+    SetNode ..> DataNode : «create» por elemento
     ScalarNode --> AnonymizationRule : field_rule 0..1
     ScalarNode --> TraversalContext : usa
-    ScalarNode ..> MaskingStrategy : aplica
-    ScalarNode ..> DetectorChain : delega texto
 
     %% Strategy
     AnonymizationRule --> MaskingStrategy : strategy 1
@@ -343,7 +418,15 @@ classDiagram
 
     %% Excepciones
     InvalidRuleError --|> AnonymizerError
+    InvalidTextMatchError --|> AnonymizerError
+    UnsupportedValueError --|> AnonymizerError
+    RecursiveStructureError --|> AnonymizerError
+    KeyCollisionError --|> AnonymizerError
     AnonymizationRule ..> InvalidRuleError : lanza
+    TextMatch ..> InvalidTextMatchError : lanza
+    DictNode ..> KeyCollisionError : lanza
+    TraversalContext ..> RecursiveStructureError : lanza
+    MaskingTraversalContext ..> UnsupportedValueError : lanza
 ```
 
 ### 2.1 Clases por paquete
@@ -351,9 +434,9 @@ classDiagram
 | Paquete | Clases e interfaces | Rol |
 | --- | --- | --- |
 | `api` | `AnonymizerBuilder` | Builder, fábrica estática y único *Composition Root*. |
-| `application` | `PiiAnonymizer`, `DefaultPiiAnonymizer`, cuatro casos de uso, `RuleRepository`, `StructureTraverser`, `DetectorChain`, `DetectorHandler`, `Candidate`, `AppliedMask` | Orquestación, fachada, puertos secundarios y cadena de detección. |
-| `domain` | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider`, `AnonymizerError`, `InvalidRuleError` | Modelo inmutable, excepciones y puertos de extensión. |
-| `infrastructure` | `InMemoryRuleRepository`, `CompositeStructureTraverser`, `TraversalContext`, `DataNode`, `DictNode`, `ListNode`, `ScalarNode`, `PartialMaskStrategy`, `HashMaskStrategy`, `RandomSaltProvider`, `EmailDetector`, `CreditCardDetector` | Adaptadores concretos de persistencia, recorrido, estrategias y detección. |
+| `application` | `PiiAnonymizer`, `DefaultPiiAnonymizer`, cuatro casos de uso, `RuleRepository`, `StructureTraverser`, `RuleIndex`, `TextSanitizer`, `TextProcessingSession`, `DetectorChain`, `DetectorHandler`, `Candidate`, `AppliedMask` | Orquestación, fachada, puertos secundarios, índice de reglas, procesamiento de texto y cadena de detección. |
+| `domain` | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider`, `AnonymizerError`, `InvalidRuleError`, `InvalidTextMatchError`, `UnsupportedValueError`, `RecursiveStructureError`, `KeyCollisionError` | Modelo inmutable, excepciones y puertos de extensión. |
+| `infrastructure` | `InMemoryRuleRepository`, `CompositeStructureTraverser`, `CompositeComplianceAuditor`, `TraversalContext`, `MaskingTraversalContext`, `AuditingTraversalContext`, `NodeRegistry`, `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode`, `PartialMaskStrategy`, `HashMaskStrategy`, `RandomSaltProvider`, `EmailDetector`, `CreditCardDetector` | Adaptadores concretos de persistencia, recorrido, contextos, estrategias y detección. |
 
 ### 2.2 Patrones representados
 
@@ -361,18 +444,23 @@ classDiagram
 | --- | --- | --- |
 | **Builder** | `AnonymizerBuilder` | Encadena configuración y construye un `PiiAnonymizer` completo. |
 | **Facade** | `DefaultPiiAnonymizer` | Expone una fachada única y delega cada operación en su caso de uso. |
-| **Composite** | `DataNode`, `DictNode`, `ListNode`, `ScalarNode` | `DictNode` y `ListNode` contienen otros `DataNode`; `ScalarNode` es la hoja. |
+| **Composite** | `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode` | Los nodos contenedores contienen otros `DataNode`; `ScalarNode` es la hoja. `NodeRegistry` desacopla la creación. |
 | **Strategy** | `MaskingStrategy`, `PartialMaskStrategy`, `HashMaskStrategy` | La regla selecciona el algoritmo de enmascaramiento en tiempo de ejecución. |
-| **Chain of Responsibility** | `DetectorChain`, `DetectorHandler` | Cada eslabón detecta y delega en el siguiente; la cadena resuelve solapamientos. |
+| **Chain of Responsibility** | `DetectorChain`, `DetectorHandler` | Cada eslabón detecta y delega en el siguiente; la cadena solo recolecta coincidencias. |
+| **Session / Template Method** | `TextProcessingSession`, `TextSanitizer` | Resuelve la unión de solapamientos y aplica los reemplazos; la auditoría reutiliza la resolución sin ejecutar estrategias. |
+| **Strategy contextual** | `TraversalContext`, `MaskingTraversalContext`, `AuditingTraversalContext` | El mismo Composite produce una copia sanitizada o un reporte según el contexto. |
 | **Ports & Adapters** | `PiiAnonymizer`, `RuleRepository`, `StructureTraverser`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` y sus adaptadores | El núcleo depende de abstracciones; la infraestructura las implementa. |
 | **Value Objects** | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AppliedMask`, `Candidate` | Datos inmutables y validados; no exponen PII en reportes. |
 
 ### 2.3 Notas de lectura
 
-- `AnonymizationRule` valida en `__post_init__` que exista `rule_id`, estrategia y al menos un criterio (`field_names` o `detector`).
-- `ComplianceReport` copia defensivamente el diccionario y la tupla; no contiene valores originales ni la copia sanitizada.
-- `AppliedMask` y `Candidate` son metadatos internos de la cadena; `AppliedMask` no incluye el valor original ni el enmascarado.
-- `TraversalContext` se crea en cada invocación de `traverse`; el adaptador `CompositeStructureTraverser` no conserva estado entre llamadas.
+- `AnonymizationRule` valida en `__post_init__` que exista `rule_id`, estrategia y al menos un criterio (`field_names` o `detector`), y normaliza `field_names` a una tupla.
+- `TextMatch` valida categoría no vacía y rangos no negativos; `ComplianceReport` copia defensivamente el diccionario y la tupla.
+- `AppliedMask` y `Candidate` son metadatos internos; `AppliedMask` no incluye el valor original ni el enmascarado.
+- `RuleIndex` centraliza la normalización `casefold` y la precedencia de reglas; el repositorio ya no implementa búsquedas de dominio.
+- `TextProcessingSession` no guarda estado entre llamadas; `sanitize` aplica estrategias y `inspect` solo devuelve las regiones que se cubrirían.
+- `MaskingTraversalContext` crea una copia sanitizada; `AuditingTraversalContext` cuenta hallazgos sin invocar `MaskingStrategy.mask`.
+- `TraversalContext` se crea en cada invocación de `traverse`; los adaptadores no conservan estado entre llamadas.
 - `DefaultPiiAnonymizer` no contiene lógica de negocio: solo traduce la llamada al caso de uso responsable.
 - `AnonymizerBuilder` es la única clase que conoce simultáneamente las cuatro capas; esa excepción está confinada a la frontera pública.
 - La app de taller no aparece en este diagrama porque es un repositorio separado y no consume la librería.
@@ -387,8 +475,9 @@ sequenceDiagram
     participant UC as AnonymizeMapUseCase
     participant Repo as InMemoryRuleRepository
     participant Trav as CompositeStructureTraverser
-    participant Ctx as TraversalContext
-    participant Node as DictNode / ScalarNode
+    participant Ctx as MaskingTraversalContext
+    participant Node as DictNode / ListNode / ScalarNode
+    participant Session as TextProcessingSession
     participant Chain as DetectorChain
     participant Det as SensitivePatternDetector
     participant Strat as MaskingStrategy
@@ -397,41 +486,60 @@ sequenceDiagram
     Facade->>UC: execute(data)
     UC->>Repo: get_all()
     Repo-->>UC: list de AnonymizationRule
-    UC->>Trav: traverse(data, rules)
-    Trav->>Ctx: crear contexto por invocación
-    Note over Ctx: field_rules, detector_rules y conteos en cero
+    UC->>Trav: traverse(data)
+    Trav->>Trav: RuleIndex.from_rules(rules)
+    Trav->>Ctx: crear contexto de enmascaramiento
     Trav->>Node: DictNode(data).process(context)
 
     loop Por cada clave y valor
         Node->>Ctx: find_field_rule(key)
         Ctx-->>Node: regla o None
+        Node->>Ctx: transform_key(key)
+        Ctx->>Session: sanitize(clave)
+        Session-->>Ctx: clave sanitizada
 
         alt Campo sensible con valor escalar
             Node->>Node: ScalarNode(value, rule).process(context)
-            Node->>Strat: mask(valor como texto)
-            Strat-->>Node: valor enmascarado
-            Node->>Ctx: record_field_mask(rule)
+            alt La regla tiene detector y el valor es texto
+                Node->>Ctx: process_scalar(value, rule)
+                Ctx->>Session: sanitize(value, rule_id)
+                Session->>Chain: detect(value)
+                Chain->>Det: detect(value)
+                Det-->>Chain: list de TextMatch
+                Chain-->>Session: candidatos
+                Session->>Session: fusionar solapamientos
+                Session->>Strat: mask(región representativa)
+                Strat-->>Session: reemplazo
+                Session-->>Ctx: texto + AppliedMask
+            else Regla sin detector o valor no textual
+                Node->>Strat: mask(valor como texto)
+                Strat-->>Node: valor enmascarado
+                Node->>Ctx: record_field_rule(rule)
+            end
         else Contenedor anidado
-            Node->>Node: DictNode / ListNode.process(context)
-            Note over Node: Recursión Composite, se crean nuevas estructuras
+            Node->>Ctx: create_node(valor, field_rule)
+            Note over Node,Ctx: NodeRegistry elige DictNode, ListNode, TupleNode o SetNode
+            Node->>Node: process(context)
+            Note over Node: Recursión Composite; se crean nuevas estructuras
         else Texto sin regla de campo
-            Node->>Ctx: apply_detectors(texto)
-            Ctx->>Chain: apply_detailed(texto)
+            Node->>Ctx: process_scalar(texto, None)
+            Ctx->>Session: sanitize(texto)
+            Session->>Chain: detect(texto)
             Chain->>Det: detect(texto)
             Det-->>Chain: list de TextMatch
-            Chain->>Chain: filtrar y resolver solapamientos
-            loop De derecha a izquierda
-                Chain->>Strat: mask(fragmento)
-                Strat-->>Chain: fragmento enmascarado
+            Chain-->>Session: candidatos
+            Session->>Session: fusionar solapamientos
+            loop Regiones de derecha a izquierda
+                Session->>Strat: mask(fragmento)
+                Strat-->>Session: fragmento enmascarado
             end
-            Chain-->>Ctx: texto sanitizado + AppliedMask
+            Session-->>Ctx: texto sanitizado + AppliedMask
             Ctx->>Ctx: acumular categorías, campos y reglas
             Ctx-->>Node: texto sanitizado
         end
     end
 
     Node-->>Trav: diccionario sanitizado
-    Trav->>Trav: construir ComplianceReport
     Trav-->>UC: (sanitized, report)
     UC-->>Facade: sanitized
     Facade-->>Client: dict sanitizado
@@ -447,22 +555,30 @@ sequenceDiagram
     participant Facade as DefaultPiiAnonymizer
     participant UC as AnonymizeTextUseCase
     participant Repo as InMemoryRuleRepository
+    participant Sanitizer as TextSanitizer
+    participant Session as TextProcessingSession
     participant Chain as DetectorChain
     participant Det as SensitivePatternDetector
     participant Strat as MaskingStrategy
 
     Client->>Facade: anonymize_text(raw_text)
     Facade->>UC: execute(raw_text)
-    UC->>Repo: get_detector_rules()
-    Repo-->>UC: reglas con detector
-    UC->>Chain: DetectorChain(rules)
-    UC->>Chain: apply(raw_text)
+    UC->>Repo: get_all()
+    Repo-->>UC: reglas activas
+    UC->>Sanitizer: mask(raw_text, rules)
+    Sanitizer->>Session: TextProcessingSession(rules)
+    Session->>Chain: detect(raw_text)
     Chain->>Det: detect(raw_text)
     Det-->>Chain: list de TextMatch
-    Chain->>Chain: resolver solapamientos
-    Chain->>Strat: mask(coincidencia)
-    Strat-->>Chain: reemplazo
-    Chain-->>UC: texto sanitizado
+    Chain-->>Session: candidatos
+    Session->>Session: validar rangos (fallo cerrado)
+    Session->>Session: ordenar y fusionar solapamientos
+    loop Regiones de derecha a izquierda
+        Session->>Strat: mask(región)
+        Strat-->>Session: reemplazo
+    end
+    Session-->>Sanitizer: texto sanitizado
+    Sanitizer-->>UC: texto sanitizado
     UC-->>Facade: texto sanitizado
     Facade-->>Client: str
 ```
@@ -503,19 +619,29 @@ sequenceDiagram
     participant Facade as DefaultPiiAnonymizer
     participant UC as AuditComplianceUseCase
     participant Repo as InMemoryRuleRepository
-    participant Trav as CompositeStructureTraverser
+    participant Auditor as CompositeComplianceAuditor
+    participant Ctx as AuditingTraversalContext
+    participant Session as TextProcessingSession
     participant Report as ComplianceReport
 
     Client->>Facade: audit_compliance(data)
     Facade->>UC: execute(data)
     UC->>Repo: get_all()
     Repo-->>UC: reglas activas
-    UC->>Trav: traverse(data, rules)
-    Trav-->>UC: (sanitized, report)
-    UC->>Report: descartar sanitized y retornar report
+    UC->>Auditor: traverse(data)
+    Auditor->>Ctx: crear contexto de auditoría
+    Auditor->>Ctx: recorrer Composite
+    loop Por cada hoja
+        Ctx->>Session: inspect(texto)
+        Session-->>Ctx: AppliedMask (sin ejecutar estrategias)
+        Ctx->>Ctx: acumular conteos y categorías
+    end
+    Ctx-->>Auditor: ComplianceReport
+    Auditor-->>UC: report
     UC-->>Facade: ComplianceReport
     Facade-->>Client: ComplianceReport
     Note over Client,Report: El reporte contiene conteos y metadatos, nunca valores PII.
+    Note over Ctx,Session: La auditoría no invoca MaskingStrategy.mask.
 ```
 
 ## 7. Trazabilidad código-diagrama
@@ -526,12 +652,14 @@ sequenceDiagram
 | `PiiAnonymizer`, `RuleRepository`, `StructureTraverser` | `src/pii_anonymizer/_internal/application/ports.py` |
 | `DefaultPiiAnonymizer` | `src/pii_anonymizer/_internal/application/facade.py` |
 | Casos de uso | `src/pii_anonymizer/_internal/application/use_cases/` |
-| `DetectorChain`, `DetectorHandler`, `Candidate`, `AppliedMask` | `src/pii_anonymizer/_internal/application/services/detector_chain.py` |
+| `DetectorChain`, `DetectorHandler`, `Candidate`, `AppliedMask`, `TextProcessingSession`, `TextSanitizer`, `RuleIndex` | `src/pii_anonymizer/_internal/application/services/` |
 | `AnonymizationRule`, `TextMatch`, `ComplianceReport` | `src/pii_anonymizer/_internal/domain/models.py` |
 | `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` | `src/pii_anonymizer/_internal/domain/ports.py` |
-| `AnonymizerError`, `InvalidRuleError` | `src/pii_anonymizer/_internal/domain/exceptions.py` |
+| `AnonymizerError`, `InvalidRuleError`, `InvalidTextMatchError`, `UnsupportedValueError`, `RecursiveStructureError`, `KeyCollisionError` | `src/pii_anonymizer/_internal/domain/exceptions.py` |
 | `InMemoryRuleRepository` | `src/pii_anonymizer/_internal/infrastructure/persistence/in_memory_rule_repo.py` |
-| `CompositeStructureTraverser`, `TraversalContext`, nodos Composite | `src/pii_anonymizer/_internal/infrastructure/traversal/composite.py` |
+| `CompositeStructureTraverser`, `CompositeComplianceAuditor` | `src/pii_anonymizer/_internal/infrastructure/traversal/composite.py` |
+| `TraversalContext`, `MaskingTraversalContext`, `AuditingTraversalContext` | `src/pii_anonymizer/_internal/infrastructure/traversal/context.py` |
+| `NodeRegistry`, `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode` | `src/pii_anonymizer/_internal/infrastructure/traversal/nodes.py` |
 | `PartialMaskStrategy`, `HashMaskStrategy`, `RandomSaltProvider` | `src/pii_anonymizer/_internal/infrastructure/strategies/` |
 | `EmailDetector`, `CreditCardDetector` | `src/pii_anonymizer/_internal/infrastructure/detectors/` |
 

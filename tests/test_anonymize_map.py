@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import copy
+from decimal import Decimal
+from uuid import UUID
 
 import pytest
 
-from pii_anonymizer.api import AnonymizerBuilder
+from pii_anonymizer.api import (
+    AnonymizerBuilder,
+    KeyCollisionError,
+    RecursiveStructureError,
+    UnsupportedValueError,
+)
 from tests.doubles import FixedSaltProviderStub
 
 
@@ -148,16 +155,127 @@ def test_nested_dictionaries_and_lists_are_new_objects() -> None:
     assert result["a"]["b"][0] is not payload["a"]["b"][0]
 
 
-def test_none_bool_and_unsupported_types_in_sensitive_fields_are_preserved() -> None:
+def test_none_and_bool_in_sensitive_fields_are_preserved() -> None:
     anonymizer = _build_anonymizer()
     payload = {
         "password": None,
         "token": True,
-        "email": ("a@b.com",),
     }
 
     result = anonymizer.anonymize_map(payload)
 
     assert result["password"] is None
     assert result["token"] is True
-    assert result["email"] == ("a@b.com",)
+
+
+def test_sensitive_containers_are_sanitized_recursively() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {
+        "password": {"value": "super-secreto"},
+        "token": ["abc", "def"],
+        "email": ("a@b.com",),
+        "credit_card": {"number": "4111 1111 1111 1111"},
+    }
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert result["password"]["value"].startswith("hash:")
+    assert all(value.startswith("hash:") for value in result["token"])
+    assert result["email"] != ("a@b.com",)
+    assert "4111 1111 1111 1111" not in result["credit_card"]["number"]
+
+
+def test_tuple_and_set_containers_are_recursed_and_preserve_type() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {
+        "tuple_values": ("ana@example.com", "sin pii"),
+        "set_values": {"luis@example.com"},
+        "numbers": {1, 2},
+    }
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert isinstance(result["tuple_values"], tuple)
+    assert "ana@example.com" not in result["tuple_values"]
+    assert isinstance(result["set_values"], set)
+    assert "luis@example.com" not in result["set_values"]
+    assert result["numbers"] == {1, 2}
+
+
+def test_non_textual_dictionary_keys_are_preserved() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {1: "valor", None: "otro"}
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert result == payload
+    assert result is not payload
+
+
+def test_sensitive_decimal_and_uuid_are_masked() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {
+        "password": Decimal("123456"),
+        "token": UUID("12345678-1234-5678-1234-567812345678"),
+    }
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert result["password"].startswith("hash:")
+    assert result["token"].startswith("hash:")
+
+
+def test_multiple_emails_in_one_field_are_all_masked() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {"email": "a@x.com, b@y.com"}
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert "a@x.com" not in result["email"]
+    assert "b@y.com" not in result["email"]
+    assert result["email"].count("@") == 2
+
+
+def test_pii_in_dictionary_keys_is_sanitized() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {"ana@example.com": "valor", "safe": "sin pii"}
+
+    result = anonymizer.anonymize_map(payload)
+
+    assert "ana@example.com" not in result
+    assert any(key.endswith("@example.com") for key in result)
+    assert result["safe"] == "sin pii"
+
+
+def test_key_collision_after_sanitization_fails_closed() -> None:
+    anonymizer = _build_anonymizer()
+    payload = {"a@x.com": "uno", "*@x.com": "dos"}
+
+    with pytest.raises(KeyCollisionError):
+        anonymizer.anonymize_map(payload)
+
+
+def test_unsupported_object_in_sensitive_field_fails_closed() -> None:
+    anonymizer = _build_anonymizer()
+
+    with pytest.raises(UnsupportedValueError):
+        anonymizer.anonymize_map({"password": object()})
+
+
+def test_cyclic_structure_is_rejected() -> None:
+    anonymizer = _build_anonymizer()
+    payload: dict[str, object] = {}
+    payload["self"] = payload
+
+    with pytest.raises(RecursiveStructureError):
+        anonymizer.anonymize_map(payload)
+
+
+def test_excessive_depth_is_rejected() -> None:
+    anonymizer = _build_anonymizer()
+    payload: dict[str, object] = {"value": "final"}
+    for _ in range(105):
+        payload = {"nested": payload}
+
+    with pytest.raises(RecursiveStructureError):
+        anonymizer.anonymize_map(payload)

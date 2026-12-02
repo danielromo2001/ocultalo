@@ -1,6 +1,6 @@
 # Arquitectura C4 de OCULTALO
 
-Este documento describe OCULTALO en tres niveles C4: contexto (C1), contenedores (C2) y componentes (C3). Los diagramas reflejan los paquetes y clases reales de la versión 1.1.0. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer`.
+Este documento describe OCULTALO en tres niveles C4: contexto (C1), contenedores (C2) y componentes (C3). Los diagramas reflejan los paquetes y clases reales de la versión 1.2.0. La distribución se llama `ocultalo`; el paquete de importación se mantiene como `pii_anonymizer`.
 
 ## 1. Nivel C1 — Contexto
 
@@ -35,9 +35,9 @@ flowchart TB
 
     subgraph Package["OCULTALO (paquete instalado como ocultalo)"]
         API["api<br/>Frontera pública + Composition Root<br/>AnonymizerBuilder, __all__"]
-        APP["application<br/>Casos de uso, fachada, DetectorChain<br/>puertos primario y secundarios"]
+        APP["application<br/>Casos de uso, fachada, RuleIndex<br/>TextProcessingSession, DetectorChain<br/>puertos primario y secundarios"]
         DOM["domain<br/>AnonymizationRule, TextMatch,<br/>ComplianceReport, excepciones, puertos"]
-        INF["infrastructure<br/>Repositorio, Composite,<br/>estrategias y detectores"]
+        INF["infrastructure<br/>Repositorio, Composite y contextos,<br/>estrategias y detectores"]
     end
 
     Service -->|"importa solo api"| API
@@ -72,20 +72,22 @@ flowchart TB
         TextUC["AnonymizeTextUseCase"]
         RegisterUC["RegisterRuleUseCase"]
         AuditUC["AuditComplianceUseCase"]
-        Chain["DetectorChain<br/>(Chain of Responsibility)"]
+        Chain["DetectorChain<br/>(Chain of Responsibility)<br/>solo detección"]
+        Processing["RuleIndex<br/>TextSanitizer<br/>TextProcessingSession"]
         AppPorts["PiiAnonymizer<br/>RuleRepository<br/>StructureTraverser"]
     end
 
     subgraph DOM["Capa domain (núcleo puro)"]
         Models["AnonymizationRule<br/>TextMatch<br/>ComplianceReport"]
         DomPorts["MaskingStrategy<br/>SensitivePatternDetector<br/>SaltProvider"]
-        Errors["AnonymizerError<br/>InvalidRuleError"]
+        Errors["AnonymizerError<br/>InvalidRuleError<br/>InvalidTextMatchError<br/>UnsupportedValueError<br/>RecursiveStructureError<br/>KeyCollisionError"]
     end
 
     subgraph INF["Capa infrastructure"]
         Repo["InMemoryRuleRepository"]
-        Traverser["CompositeStructureTraverser"]
-        Nodes["DataNode / DictNode<br/>ListNode / ScalarNode<br/>TraversalContext"]
+        Traverser["CompositeStructureTraverser<br/>CompositeComplianceAuditor"]
+        Nodes["NodeRegistry<br/>DataNode / DictNode / ListNode<br/>TupleNode / SetNode / ScalarNode"]
+        Contexts["TraversalContext<br/>MaskingTraversalContext<br/>AuditingTraversalContext"]
         Strategies["PartialMaskStrategy<br/>HashMaskStrategy<br/>RandomSaltProvider"]
         Detectors["EmailDetector<br/>CreditCardDetector"]
     end
@@ -109,7 +111,7 @@ flowchart TB
     Facade -->|"delega"| RegisterUC
     Facade -->|"delega"| AuditUC
     MapUC -->|"usa"| AppPorts
-    TextUC -->|"usa"| Chain
+    TextUC -->|"usa"| Processing
     RegisterUC -->|"usa"| AppPorts
     AuditUC -->|"usa"| AppPorts
 
@@ -117,13 +119,17 @@ flowchart TB
     TextUC -->|"depende de modelos"| Models
     RegisterUC -->|"depende de modelos"| Models
     AuditUC -->|"depende de modelos"| Models
+    Processing -->|"usa"| Chain
+    Processing -->|"lee reglas"| Models
+    Processing -->|"aplica"| DomPorts
     Chain -->|"usa"| DomPorts
     Chain -->|"lee reglas"| Models
 
     Repo -.->|"implementa"| AppPorts
     Traverser -.->|"implementa"| AppPorts
     Traverser -->|"compone"| Nodes
-    Traverser -->|"usa"| Chain
+    Traverser -->|"crea"| Contexts
+    Contexts -->|"usa"| Processing
     Nodes -->|"aplica"| DomPorts
     Strategies -.->|"implementan"| DomPorts
     Detectors -.->|"implementan"| DomPorts
@@ -134,10 +140,10 @@ flowchart TB
 | Componente | Clases / interfaces principales |
 | --- | --- |
 | Frontera | `AnonymizerBuilder`, exports de `api/__init__.py` |
-| Aplicación | `DefaultPiiAnonymizer`, los cuatro casos de uso, `DetectorChain`, `_DetectorHandler`, `_Candidate`, `AppliedMask` |
-| Dominio | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AnonymizerError`, `InvalidRuleError`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` |
+| Aplicación | `DefaultPiiAnonymizer`, los cuatro casos de uso, `RuleIndex`, `TextSanitizer`, `TextProcessingSession`, `DetectorChain`, `_DetectorHandler`, `_Candidate`, `AppliedMask` |
+| Dominio | `AnonymizationRule`, `TextMatch`, `ComplianceReport`, `AnonymizerError`, `InvalidRuleError`, `InvalidTextMatchError`, `UnsupportedValueError`, `RecursiveStructureError`, `KeyCollisionError`, `MaskingStrategy`, `SensitivePatternDetector`, `SaltProvider` |
 | Persistencia | `InMemoryRuleRepository` |
-| Recorrido | `CompositeStructureTraverser`, `TraversalContext`, `DataNode`, `DictNode`, `ListNode`, `ScalarNode` |
+| Recorrido | `CompositeStructureTraverser`, `CompositeComplianceAuditor`, `TraversalContext`, `MaskingTraversalContext`, `AuditingTraversalContext`, `NodeRegistry`, `DataNode`, `DictNode`, `ListNode`, `TupleNode`, `SetNode`, `ScalarNode` |
 | Estrategias | `PartialMaskStrategy`, `HashMaskStrategy`, `RandomSaltProvider` |
 | Detectores | `EmailDetector`, `CreditCardDetector` |
 
@@ -175,9 +181,10 @@ Cliente
   → DefaultPiiAnonymizer
   → AnonymizeMapUseCase
   → RuleRepository.get_all()
-  → StructureTraverser.traverse(data, rules)
-  → CompositeStructureTraverser + DictNode/ListNode/ScalarNode
-  → MaskingStrategy / DetectorChain / SensitivePatternDetector
+  → RuleIndex.from_rules(rules)
+  → StructureTraverser.traverse(data)
+  → CompositeStructureTraverser + NodeRegistry + MaskingTraversalContext
+  → TextProcessingSession / DetectorChain / SensitivePatternDetector / MaskingStrategy
   → ComplianceReport
 ```
 
