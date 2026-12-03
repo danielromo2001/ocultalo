@@ -61,6 +61,14 @@ La distribución está publicada en <https://pypi.org/project/ocultalo/>:
 pip install ocultalo
 ```
 
+Compruebe que la instalación quedó disponible antes de ejecutar el resto de la guía:
+
+```bash
+python -c "import pii_anonymizer; print(pii_anonymizer.__version__)"
+```
+
+Debe imprimir la versión publicada (`1.2.0`). Si `pip` indica que no encuentra `ocultalo`, revise que está usando Python 3.11 o superior y que no escribió `pip install pii-anonymizer`: ese es el nombre de otro producto de PyPI.
+
 Si necesita el código fuente o quiere contribuir, use la instalación desde el repositorio.
 
 ### Desde el repositorio

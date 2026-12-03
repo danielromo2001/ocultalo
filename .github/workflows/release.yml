@@ -53,6 +53,30 @@ jobs:
           python -m build
           python -m twine check dist/*
 
+      - name: Smoke-test wheel in a clean environment
+        run: |
+          python -m venv smoke-venv
+          smoke-venv/bin/python -m pip install --upgrade pip
+          smoke-venv/bin/python -m pip install dist/*.whl
+          smoke-venv/bin/python -m pip check
+          smoke-venv/bin/python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          import pii_anonymizer
+          from pii_anonymizer.api import AnonymizerBuilder
+
+          expected = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          assert pii_anonymizer.__version__ == expected, (
+              pii_anonymizer.__version__,
+              expected,
+          )
+          anonymizer = AnonymizerBuilder().with_default_rules().build()
+          sanitized = anonymizer.anonymize_text("INFO ana.lopez@example.com")
+          assert "ana.lopez@example.com" not in sanitized
+          print(f"Smoke test OK: ocultalo {expected}")
+          PY
+
       - name: Upload distributions
         uses: actions/upload-artifact@v7
         with:
